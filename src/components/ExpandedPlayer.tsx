@@ -15,7 +15,6 @@ import {
   SkipForward,
   Sparkles,
   Square,
-  X,
 } from "lucide-react";
 import { trackDuration } from "@/data/albums";
 import { useCatalog } from "@/lib/catalog";
@@ -379,31 +378,16 @@ export function ExpandedPlayer() {
                       "inset 0 1px 1px rgba(255, 255, 255, 0.28), 0 18px 40px -16px rgba(0, 0, 0, 0.65)",
                   }}
                 >
-                  <div className="mb-2.5 flex items-center justify-between gap-2">
-                    <div className="flex items-center gap-1.5">
-                      <span className="grid h-6 w-6 place-items-center rounded-full border border-white/20 bg-white/10 text-primary backdrop-blur-md">
-                        <Film size={12} />
-                      </span>
-                      <span className="text-sm font-bold tracking-tight text-foreground">
-                        Official Music Video
-                      </span>
-                    </div>
-                    {showMvVideo && (
-                      <button
-                        type="button"
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          setShowMvVideo(false);
-                        }}
-                        className="press inline-flex items-center gap-1 rounded-full border border-white/20 bg-white/10 px-2.5 py-1 text-[10px] font-semibold text-foreground/85 backdrop-blur-md hover:bg-white/20"
-                      >
-                        <X size={11} />
-                        Close Video
-                      </button>
-                    )}
+                  <div className="mb-2.5 flex items-center gap-1.5">
+                    <span className="grid h-6 w-6 place-items-center rounded-full border border-white/20 bg-white/10 text-primary backdrop-blur-md">
+                      <Film size={12} />
+                    </span>
+                    <span className="text-sm font-bold tracking-tight text-foreground">
+                      Official Music Video
+                    </span>
                   </div>
 
-                  <div className="relative h-[225px] w-full overflow-hidden rounded-2xl border border-white/15 bg-black/80 shadow-lg sm:h-[255px]">
+                  <div className="relative aspect-video w-full overflow-hidden rounded-2xl border border-white/15 bg-black/80 shadow-lg">
                     {showMvVideo ? (
                       <iframe
                         key={mvYoutubeId}
@@ -433,12 +417,9 @@ export function ExpandedPlayer() {
                           className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105"
                         />
                         <div className="absolute inset-0 bg-gradient-to-b from-black/75 via-black/20 to-black/25" />
-                        <div className="absolute inset-x-3 top-2.5 flex items-center justify-between gap-2">
-                          <span className="truncate text-xs font-semibold text-white drop-shadow">
+                        <div className="absolute inset-x-3 top-2.5">
+                          <span className="block truncate text-xs font-semibold text-white drop-shadow">
                             {currentTrack.title} — Official MV
-                          </span>
-                          <span className="shrink-0 rounded-full bg-black/60 px-2 py-0.5 font-mono text-[9px] uppercase tracking-wider text-white/85 backdrop-blur-sm">
-                            Tap to Watch
                           </span>
                         </div>
                         <div className="absolute inset-0 flex items-center justify-center">
