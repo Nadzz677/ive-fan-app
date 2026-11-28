@@ -8,6 +8,11 @@ on:
       - "v*"
   workflow_dispatch:
     inputs:
+      deploy_hosting:
+        description: "Deploy instant live update to Firebase Hosting"
+        required: false
+        default: true
+        type: boolean
       build_apk:
         description: "Build and attach a new signed Android APK release"
         required: false
@@ -25,7 +30,7 @@ permissions:
 jobs:
   deploy-live-bundle:
     name: Build, Verify & Deploy Live Web Bundle
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    if: (github.event_name == 'push' && github.ref == 'refs/heads/main') || (github.event_name == 'workflow_dispatch' && inputs.deploy_hosting == true)
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
