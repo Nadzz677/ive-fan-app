@@ -388,7 +388,7 @@ export function ExpandedPlayer() {
                         Official Music Video
                       </span>
                     </div>
-                    {showMvVideo ? (
+                    {showMvVideo && (
                       <button
                         type="button"
                         onClick={(e) => {
@@ -400,14 +400,10 @@ export function ExpandedPlayer() {
                         <X size={11} />
                         Close Video
                       </button>
-                    ) : (
-                      <span className="rounded-full border border-primary/35 bg-primary/15 px-2.5 py-0.5 font-mono text-[9px] font-semibold uppercase tracking-[0.18em] text-primary">
-                        YouTube MV
-                      </span>
                     )}
                   </div>
 
-                  <div className="relative aspect-video w-full overflow-hidden rounded-2xl border border-white/15 bg-black/80 shadow-lg">
+                  <div className="relative h-[225px] w-full overflow-hidden rounded-2xl border border-white/15 bg-black/80 shadow-lg sm:h-[255px]">
                     {showMvVideo ? (
                       <iframe
                         key={mvYoutubeId}
@@ -436,18 +432,18 @@ export function ExpandedPlayer() {
                           referrerPolicy="no-referrer"
                           className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105"
                         />
-                        <div className="absolute inset-0 bg-gradient-to-t from-black/75 via-black/25 to-black/15" />
-                        <div className="absolute inset-0 flex items-center justify-center">
-                          <span className="grid h-14 w-14 place-items-center rounded-full border border-white/35 bg-primary/90 text-primary-foreground shadow-[0_0_28px_var(--primary)] backdrop-blur-md transition-transform duration-200 group-hover:scale-110">
-                            <Play size={24} className="ml-0.5 fill-current" />
-                          </span>
-                        </div>
-                        <div className="absolute inset-x-3 bottom-2.5 flex items-center justify-between gap-2">
+                        <div className="absolute inset-0 bg-gradient-to-b from-black/75 via-black/20 to-black/25" />
+                        <div className="absolute inset-x-3 top-2.5 flex items-center justify-between gap-2">
                           <span className="truncate text-xs font-semibold text-white drop-shadow">
                             {currentTrack.title} — Official MV
                           </span>
                           <span className="shrink-0 rounded-full bg-black/60 px-2 py-0.5 font-mono text-[9px] uppercase tracking-wider text-white/85 backdrop-blur-sm">
                             Tap to Watch
+                          </span>
+                        </div>
+                        <div className="absolute inset-0 flex items-center justify-center">
+                          <span className="grid h-14 w-14 place-items-center rounded-full border border-white/35 bg-primary/90 text-primary-foreground shadow-[0_0_28px_var(--primary)] backdrop-blur-md transition-transform duration-200 group-hover:scale-110">
+                            <Play size={24} className="ml-0.5 fill-current" />
                           </span>
                         </div>
                       </button>
