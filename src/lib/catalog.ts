@@ -474,6 +474,9 @@ export async function pushStagedChangesToFirestore(): Promise<number> {
     if (!track.youtubeUrl?.trim()) {
       payload["youtubeUrl"] = deleteField();
     }
+    if (!track.mvYoutubeUrl?.trim()) {
+      payload["mvYoutubeUrl"] = deleteField();
+    }
     const hasKr = Boolean(track.lyricsKorean?.trim());
     const hasRom = Boolean(track.lyricsRomanized?.trim());
     payload["lyricsAvailable"] = hasKr || hasRom;
@@ -1148,6 +1151,7 @@ export async function seedFirestoreCatalog(): Promise<SeedResult> {
       stripUndefined({
         ...track,
         ...(existingLive?.youtubeUrl ? { youtubeUrl: existingLive.youtubeUrl } : {}),
+        ...(existingLive?.mvYoutubeUrl ? { mvYoutubeUrl: existingLive.mvYoutubeUrl } : {}),
         ...(existingLive?.audioUrl ? { audioUrl: existingLive.audioUrl } : {}),
       }),
       { merge: true },

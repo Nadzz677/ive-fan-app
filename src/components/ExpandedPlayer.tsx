@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import {
   ChevronDown,
   FileText,
+  Film,
   Languages,
   Maximize2,
   Minimize2,
@@ -14,11 +15,12 @@ import {
   SkipForward,
   Sparkles,
   Square,
+  X,
 } from "lucide-react";
 import { trackDuration } from "@/data/albums";
 import { useCatalog } from "@/lib/catalog";
 import { formatDuration } from "@/lib/format";
-import { usePlayer } from "@/lib/player";
+import { extractYouTubeId, usePlayer } from "@/lib/player";
 import { cn } from "@/lib/utils";
 import { ArtworkImage } from "./ArtworkImage";
 import { FavoriteButton } from "./FavoriteButton";
@@ -50,6 +52,7 @@ export function ExpandedPlayer() {
   const [drag, setDrag] = useState(0);
   const [lyricLang, setLyricLang] = useState<"original" | "romanized">("original");
   const [lyricsFullscreen, setLyricsFullscreen] = useState(false);
+  const [showMvVideo, setShowMvVideo] = useState(false);
   // Post-close shield prevents touch release / synthesized click from hitting background cards while closing
   const [closingShield, setClosingShield] = useState(false);
   const startY = useRef<number | null>(null);
@@ -59,8 +62,13 @@ export function ExpandedPlayer() {
     if (!expanded) {
       setDrag(0);
       setLyricsFullscreen(false);
+      setShowMvVideo(false);
     }
   }, [expanded]);
+
+  useEffect(() => {
+    setShowMvVideo(false);
+  }, [currentTrack?.id]);
 
   // Allow Android hardware Back button to exit Fullscreen Lyrics back into Expanded Player
   useEffect(() => {
@@ -99,6 +107,7 @@ export function ExpandedPlayer() {
   if (!currentTrack) return null;
 
   const album = getAlbum(currentTrack.albumId);
+  const mvYoutubeId = extractYouTubeId(currentTrack.mvYoutubeUrl);
   const total = effectiveDuration || trackDuration(currentTrack);
   const originalScriptLabel =
     currentTrack.language === "Japanese"
@@ -350,6 +359,104 @@ export function ExpandedPlayer() {
               </button>
             </div>
 
+            {/* 4.5 OFFICIAL MUSIC VIDEO CARD (Between Playback Controls and Lyrics) */}
+            {mvYoutubeId && (
+              <div className="relative mt-6" onPointerDown={(e) => e.stopPropagation()}>
+                <div
+                  aria-hidden="true"
+                  className="pointer-events-none absolute -inset-1 rounded-[1.85rem] opacity-35 blur-xl"
+                  style={{
+                    background:
+                      "linear-gradient(135deg, color-mix(in oklab, var(--primary) 55%, transparent), color-mix(in oklab, var(--accent) 45%, transparent))",
+                  }}
+                />
+                <div
+                  className="relative overflow-hidden rounded-[1.6rem] border border-white/20 p-3.5 backdrop-blur-2xl backdrop-saturate-150"
+                  style={{
+                    background:
+                      "linear-gradient(145deg, color-mix(in oklab, var(--primary) 20%, rgba(255,255,255,0.1)) 0%, color-mix(in oklab, var(--card) 76%, rgba(10,10,20,0.56)) 100%)",
+                    boxShadow:
+                      "inset 0 1px 1px rgba(255, 255, 255, 0.28), 0 18px 40px -16px rgba(0, 0, 0, 0.65)",
+                  }}
+                >
+                  <div className="mb-2.5 flex items-center justify-between gap-2">
+                    <div className="flex items-center gap-1.5">
+                      <span className="grid h-6 w-6 place-items-center rounded-full border border-white/20 bg-white/10 text-primary backdrop-blur-md">
+                        <Film size={12} />
+                      </span>
+                      <span className="text-sm font-bold tracking-tight text-foreground">
+                        Official Music Video
+                      </span>
+                    </div>
+                    {showMvVideo ? (
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          setShowMvVideo(false);
+                        }}
+                        className="press inline-flex items-center gap-1 rounded-full border border-white/20 bg-white/10 px-2.5 py-1 text-[10px] font-semibold text-foreground/85 backdrop-blur-md hover:bg-white/20"
+                      >
+                        <X size={11} />
+                        Close Video
+                      </button>
+                    ) : (
+                      <span className="rounded-full border border-primary/35 bg-primary/15 px-2.5 py-0.5 font-mono text-[9px] font-semibold uppercase tracking-[0.18em] text-primary">
+                        YouTube MV
+                      </span>
+                    )}
+                  </div>
+
+                  <div className="relative aspect-video w-full overflow-hidden rounded-2xl border border-white/15 bg-black/80 shadow-lg">
+                    {showMvVideo ? (
+                      <iframe
+                        key={mvYoutubeId}
+                        src={`https://www.youtube-nocookie.com/embed/${mvYoutubeId}?autoplay=1&rel=0&modestbranding=1&playsinline=1`}
+                        title={`${currentTrack.title} Official Music Video`}
+                        allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; fullscreen"
+                        allowFullScreen
+                        referrerPolicy="strict-origin-when-cross-origin"
+                        className="h-full w-full border-0"
+                      />
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          if (isPlaying) toggle();
+                          setShowMvVideo(true);
+                        }}
+                        aria-label={`Watch ${currentTrack.title} Official Music Video`}
+                        className="press group relative block h-full w-full text-left"
+                      >
+                        <img
+                          src={`https://i.ytimg.com/vi/${mvYoutubeId}/hqdefault.jpg`}
+                          alt={`${currentTrack.title} Official MV thumbnail`}
+                          loading="lazy"
+                          referrerPolicy="no-referrer"
+                          className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105"
+                        />
+                        <div className="absolute inset-0 bg-gradient-to-t from-black/75 via-black/25 to-black/15" />
+                        <div className="absolute inset-0 flex items-center justify-center">
+                          <span className="grid h-14 w-14 place-items-center rounded-full border border-white/35 bg-primary/90 text-primary-foreground shadow-[0_0_28px_var(--primary)] backdrop-blur-md transition-transform duration-200 group-hover:scale-110">
+                            <Play size={24} className="ml-0.5 fill-current" />
+                          </span>
+                        </div>
+                        <div className="absolute inset-x-3 bottom-2.5 flex items-center justify-between gap-2">
+                          <span className="truncate text-xs font-semibold text-white drop-shadow">
+                            {currentTrack.title} — Official MV
+                          </span>
+                          <span className="shrink-0 rounded-full bg-black/60 px-2 py-0.5 font-mono text-[9px] uppercase tracking-wider text-white/85 backdrop-blur-sm">
+                            Tap to Watch
+                          </span>
+                        </div>
+                      </button>
+                    )}
+                  </div>
+                </div>
+              </div>
+            )}
+
             {/* 5. SPOTIFY-STYLE GLASSMORPHISM INLINE LYRICS CARD (Below Controls, Before End Session) */}
             <div className="relative mt-6" onPointerDown={(e) => e.stopPropagation()}>
               {/* Soft outer ambient prism aura behind the glass card */}
@@ -494,7 +601,7 @@ export function ExpandedPlayer() {
                       Lyrics aren&apos;t available yet
                     </p>
                     <p className="mt-0.5 text-[11px] text-foreground/70">
-                      Add Original &amp; Romanized lyrics in the Admin Studio to view them here.
+                      Lyrics for this track will be added soon.
                     </p>
                   </div>
                 )}

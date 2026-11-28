@@ -357,6 +357,7 @@ function AdminStudioWorkspace({
   const [trackIsTitle, setTrackIsTitle] = useState(false);
   const [trackSoloMember, setTrackSoloMember] = useState("");
   const [trackYoutubeUrl, setTrackYoutubeUrl] = useState("");
+  const [trackMvYoutubeUrl, setTrackMvYoutubeUrl] = useState("");
   const [trackAudioUrl, setTrackAudioUrl] = useState("");
   const [trackLyricsKr, setTrackLyricsKr] = useState("");
   const [trackLyricsRom, setTrackLyricsRom] = useState("");
@@ -459,6 +460,7 @@ function AdminStudioWorkspace({
     setTrackTitle("");
     setTrackDurationSec("185");
     setTrackYoutubeUrl("");
+    setTrackMvYoutubeUrl("");
     setTrackAudioUrl("");
     setTrackLyricsKr("");
     setTrackLyricsRom("");
@@ -475,6 +477,7 @@ function AdminStudioWorkspace({
     setTrackIsTitle(Boolean(track.isTitleTrack));
     setTrackSoloMember(track.isSolo && track.member ? track.member : "");
     setTrackYoutubeUrl(track.youtubeUrl ?? "");
+    setTrackMvYoutubeUrl(track.mvYoutubeUrl ?? "");
     setTrackAudioUrl(track.audioUrl ?? "");
     setTrackLyricsKr(track.lyricsKorean ?? "");
     setTrackLyricsRom(track.lyricsRomanized ?? "");
@@ -561,6 +564,11 @@ function AdminStudioWorkspace({
       setStatus("YouTube field must be a valid YouTube link or 11-character video ID.");
       return;
     }
+    const trimmedMvYt = trackMvYoutubeUrl.trim();
+    if (trimmedMvYt && !extractYouTubeId(trimmedMvYt)) {
+      setStatus("Official MV field must be a valid YouTube link or 11-character video ID.");
+      return;
+    }
     const parentAlbum = albums.find((a) => a.id === selectedAlbumId);
     const existingTracks = getAlbumTracks(selectedAlbumId);
     const id =
@@ -584,6 +592,7 @@ function AdminStudioWorkspace({
       version: soloMemberObj ? "Solo" : "Original",
       ...(soloMemberObj ? { isSolo: true, member: soloMemberObj.id } : {}),
       ...(trimmedYt ? { youtubeUrl: trimmedYt } : {}),
+      ...(trimmedMvYt ? { mvYoutubeUrl: trimmedMvYt } : {}),
       ...(audioCheck.value ? { audioUrl: audioCheck.value } : {}),
       ...(hasLyrics
         ? {
@@ -894,6 +903,10 @@ function AdminStudioWorkspace({
   const parsedYoutubeIdPreview = useMemo(
     () => extractYouTubeId(trackYoutubeUrl),
     [trackYoutubeUrl],
+  );
+  const parsedMvYoutubeIdPreview = useMemo(
+    () => extractYouTubeId(trackMvYoutubeUrl),
+    [trackMvYoutubeUrl],
   );
   const parsedDirectAudioPreview = useMemo(
     () => resolveDirectAudioUrl(trackAudioUrl),
@@ -1895,6 +1908,7 @@ function AdminStudioWorkspace({
                         const isFeaturedSong = config.featuredTrackId === t.id;
                         const isEditing = editingTrackId === t.id;
                         const ytId = extractYouTubeId(t.youtubeUrl);
+                        const mvYtId = extractYouTubeId(t.mvYoutubeUrl);
                         const directUrl = resolveDirectAudioUrl(t.audioUrl);
                         const isItunes = isItunesPreviewUrl(t.audioUrl);
                         const parentAlbumObj = albums.find((a) => a.id === t.albumId);
@@ -1952,6 +1966,11 @@ function AdminStudioWorkspace({
                                     <span className="inline-flex items-center gap-1 rounded border border-[#e04f67]/35 bg-[#e04f67]/15 px-1.5 py-0.5 font-mono text-[9px] font-semibold uppercase text-[#e04f67]">
                                       <Play size={8} className="fill-current" />
                                       YT: {ytId}
+                                    </span>
+                                  )}
+                                  {mvYtId && (
+                                    <span className="inline-flex items-center gap-1 rounded border border-[#c9c4f6]/40 bg-[#c9c4f6]/15 px-1.5 py-0.5 font-mono text-[9px] font-semibold uppercase text-[#c9c4f6]">
+                                      MV: {mvYtId}
                                     </span>
                                   )}
                                   {t.isTitleTrack && (
@@ -2223,6 +2242,50 @@ function AdminStudioWorkspace({
                         placeholder="https://www.youtube.com/watch?v=Y8JFxS1HlDo or youtu.be/..."
                         className={inputClass}
                       />
+                    </div>
+
+                    <div className={cn("border-t pt-3", borderClass)}>
+                      <div className="mb-1 flex items-center justify-between gap-2">
+                        <label className={labelClass}>
+                          Official Music Video (YouTube URL or 11-Char ID)
+                        </label>
+                        {parsedMvYoutubeIdPreview && (
+                          <span className="rounded-full bg-[#c9c4f6]/20 px-2 py-0.5 font-mono text-[9px] font-semibold text-[#c9c4f6]">
+                            MV Linked: {parsedMvYoutubeIdPreview}
+                          </span>
+                        )}
+                      </div>
+                      <input
+                        value={trackMvYoutubeUrl}
+                        onChange={(e) => setTrackMvYoutubeUrl(e.target.value)}
+                        placeholder="https://www.youtube.com/watch?v=... (shown inside full-screen player)"
+                        className={inputClass}
+                      />
+                      {parsedMvYoutubeIdPreview && (
+                        <div className="mt-2 flex items-center gap-3 rounded-lg border border-[#c9c4f6]/25 bg-[#c9c4f6]/10 p-2">
+                          <img
+                            src={`https://i.ytimg.com/vi/${parsedMvYoutubeIdPreview}/hqdefault.jpg`}
+                            alt="Official MV preview"
+                            referrerPolicy="no-referrer"
+                            className="h-12 w-20 shrink-0 rounded object-cover"
+                          />
+                          <div className="min-w-0 flex-1">
+                            <p className={cn("truncate text-xs font-semibold", headingText)}>
+                              Official MV Card Ready
+                            </p>
+                            <p className={cn("font-mono text-[10px]", subText)}>
+                              Displays between playback controls &amp; lyrics
+                            </p>
+                          </div>
+                          <button
+                            type="button"
+                            onClick={() => setTrackMvYoutubeUrl("")}
+                            className="shrink-0 font-mono text-[10px] font-semibold text-rose-500 hover:underline"
+                          >
+                            Clear
+                          </button>
+                        </div>
+                      )}
                     </div>
                   </div>
 
