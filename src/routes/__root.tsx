@@ -155,9 +155,9 @@ function RootComponent() {
 
   useEffect(() => {
     if (isNative) {
-      document.documentElement.dataset.native = "true";
+      document.documentElement.dataset["native"] = "true";
     } else {
-      delete document.documentElement.dataset.native;
+      delete document.documentElement.dataset["native"];
     }
   }, [isNative]);
 
