@@ -77,6 +77,8 @@ type AdminTab = "albums" | "tracks" | "members" | "news" | "hero" | "seed" | "au
 type AdminColorMode = "dark" | "light";
 
 const AUDIT_ACTION_TYPES: AuditActionType[] = [
+  "Admin Sign-In",
+  "Admin Sign-Out",
   "Push Live",
   "Stage Album",
   "Delete Album",
@@ -106,10 +108,11 @@ function formatAuditTime(ms: number) {
 }
 
 function getAuditBadgeClass(action: AuditActionType) {
-  if (action === "Push Live" || action === "Seed Catalog") {
+  if (action === "Admin Sign-In" || action === "Push Live" || action === "Seed Catalog") {
     return "border-[#5ce1b8]/40 bg-[#5ce1b8]/15 text-[#5ce1b8]";
   }
   if (
+    action === "Admin Sign-Out" ||
     action === "Delete Album" ||
     action === "Delete Song" ||
     action === "Delete News" ||

@@ -14,6 +14,7 @@ import {
   signOut,
 } from "firebase/auth";
 import { auth, isFirebaseConfigured } from "./firebase";
+import { recordAuditLog } from "./audit-log";
 import { setActiveUserUid } from "./firestore-user";
 
 const FALLBACK_ADMIN_UID =
@@ -194,6 +195,13 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
       failedAttemptsRef.current = 0;
       lockoutUntilRef.current = 0;
+      const signedInEmail = cred.user.email ?? normalizedEmail;
+      void recordAuditLog({
+        adminEmail: signedInEmail,
+        action: "Admin Sign-In",
+        details: `Signed in to Studio Console (${signedInEmail})`,
+        status: "live",
+      });
     } catch (err: unknown) {
       const code = (err as { code?: string } | null)?.code ?? "";
       if (code === "auth/too-many-requests") {
@@ -218,10 +226,19 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const signOutAdmin = useCallback(async () => {
     const firebaseAuth = auth;
     if (!firebaseAuth) return;
+    const currentEmail = firebaseAuth.currentUser?.email ?? email;
+    if (currentEmail) {
+      await recordAuditLog({
+        adminEmail: currentEmail,
+        action: "Admin Sign-Out",
+        details: `Signed out of Studio Console (${currentEmail})`,
+        status: "live",
+      });
+    }
     setPreviewingFanApp(false);
     setIsAdminState(false);
     await signOut(firebaseAuth);
-  }, []);
+  }, [email]);
 
   const value = useMemo<AuthContextValue>(
     () => ({

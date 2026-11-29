@@ -12,6 +12,8 @@ import {
 import { db, isFirebaseConfigured } from "./firebase";
 
 export type AuditActionType =
+  | "Admin Sign-In"
+  | "Admin Sign-Out"
   | "Stage Album"
   | "Delete Album"
   | "Stage Song"
