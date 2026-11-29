@@ -48,7 +48,10 @@ export function ArtworkImage({
     return (
       <div className="relative h-full w-full overflow-hidden">
         {!isLoaded && (
-          <div aria-hidden="true" className="artwork-shimmer pointer-events-none absolute inset-0" />
+          <div
+            aria-hidden="true"
+            className="artwork-shimmer pointer-events-none absolute inset-0"
+          />
         )}
         <img
           ref={imgRef}
