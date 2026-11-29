@@ -64,6 +64,8 @@ function MemberDetail() {
           kind="member"
           width={768}
           height={1024}
+          loading="eager"
+          fetchPriority="high"
           fallbackIconSize={72}
           className="h-full w-full object-cover object-top"
         />
@@ -75,7 +77,7 @@ function MemberDetail() {
           }}
           aria-hidden="true"
         />
-        <div className="absolute inset-x-0 top-5 flex items-center justify-between px-5">
+        <div className="absolute inset-x-0 top-[calc(var(--safe-top)+0.75rem)] flex items-center justify-between px-5">
           <BackLink to="/members" label="Members" />
           <span className="rounded-full bg-background/60 px-3 py-1 font-mono text-[9px] font-semibold uppercase tracking-[0.22em] text-foreground/90 backdrop-blur-md">
             NO. {String(memberIndex).padStart(2, "0")} // IVE

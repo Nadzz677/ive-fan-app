@@ -4,7 +4,7 @@ import { ArrowUpRight, Disc3, Play, Settings } from "lucide-react";
 import { albumTrackCount } from "@/data/albums";
 import { getNewsImage } from "@/data/imageAssets";
 import { DEFAULT_HERO_IMAGES, useCatalog } from "@/lib/catalog";
-import { formatReleaseDate, releaseYear } from "@/lib/format";
+import { formatReleaseDate } from "@/lib/format";
 import { usePlayerControls } from "@/lib/player";
 import { sanitizeHttpsUrl } from "@/lib/url-security";
 import { cn } from "@/lib/utils";
@@ -266,7 +266,6 @@ function HomePage() {
       {/* 2. Horizontal Member Photocard Strip */}
       <section className="mt-7">
         <SectionHeader
-          eyebrow="PHOTOCARD COLLECTION"
           title="The Six Members"
           action={
             <Link
@@ -286,16 +285,13 @@ function HomePage() {
 
       {/* 3. Horizontal Swipeable Editorial News */}
       <section className="mt-9">
-        <SectionHeader eyebrow="DISPATCH" title="Latest Updates" />
+        <SectionHeader title="Latest Updates" />
         <LatestNewsSection />
       </section>
 
       {/* 4. Featured Era Showcase */}
       <section className="mt-9">
-        <SectionHeader
-          eyebrow={`LATEST ERA // ${releaseYear(activeFeaturedAlbum.releaseDate)}`}
-          title="Featured Release"
-        />
+        <SectionHeader title="Featured Release" />
         <div className="px-5">
           <Link
             to="/discography/$albumId"
@@ -337,7 +333,7 @@ function HomePage() {
 
       {/* 5. Compact Editorial Birthday Ticker */}
       <section className="mt-9">
-        <SectionHeader eyebrow="CALENDAR" title="Next Celebration" />
+        <SectionHeader title="Next Celebration" />
         <BirthdayCountdown />
       </section>
     </div>

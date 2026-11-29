@@ -38,7 +38,7 @@ function AlbumDetail() {
 
   return (
     <div className="pb-10">
-      <div className="relative px-5 pt-5">
+      <div className="relative px-5 pt-[calc(var(--safe-top)+0.75rem)]">
         <BackLink to="/discography" label="Archive" />
 
         <div className="mt-6 flex flex-col items-center text-center">
@@ -49,6 +49,8 @@ function AlbumDetail() {
               kind="album"
               width={1024}
               height={1024}
+              loading="eager"
+              fetchPriority="high"
               fallbackIconSize={56}
               showEmptyLabel
             />
