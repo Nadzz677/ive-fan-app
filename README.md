@@ -30,9 +30,22 @@
 
 ## What's New (Latest Updates)
 
-- **Official Music Video (MV) Player:** Watch official IVE / Starship YouTube MVs directly inside the full-screen music player—right between the playback controls and the Lyrics card, automatically pausing background audio when you tap to watch.
-- **Refreshed Typography & Home Feed:** Updated app-wide typography and streamlined the Home screen with **The Six Members**, **Latest Updates**, a 10-second rotating **Featured Release**, and **Next Celebration**.
-- **Instant Live Updates:** New features, UI polish, and catalog additions now sync automatically when you open the app without needing to reinstall.
+- **Liquid Glass Player Dock:** Remastered the full-screen music player controls with a translucent frosted-glass pill dock, tactile circular Previous/Next wells, glowing Shuffle/Repeat indicators, and a gradient Play/Pause halo—while removing the `LIVE AUDIO` badge for a cleaner look.
+- **De-Cluttered Music Tab & `B-sides` Filter:** Added a dedicated **`B-sides`** filter pill between **Title tracks** and **Member solos**, removed the redundant **Every album** filter row, and stripped inline `Title`, `Solo`, and `LYR` badges from song rows.
+- **60fps Navigation, Eager Preloading & Safe-Area Polish:** Added onboarding portrait and album cover preloading, status-bar safe-area padding on Home and detail pages, and smoother tab transitions.
+- **Admin Console Audit Log:** Added an admin-only Audit Log tracking catalog updates alongside Admin Sign-In and Sign-Out authentication events.
+
+<details>
+<summary><strong>Changelog History</strong> — View brief summaries of past updates</summary>
+
+<br />
+
+- **Nov 30, 2026 — Player Dock & Music Tab Polish:** Added **Liquid Glass** transport controls, **`B-sides`** filter pill, removed song/live-audio clutter badges and the redundant **Every album** filter bar.
+- **Nov 29–30, 2026 — Performance, Safe-Area & Audit Log:** Added 60fps route transitions, eager member/album image preloading, top status-bar scrim & safe-area fixes, cleaner Home section headers, and an admin-only **Audit Log** (including Sign-In/Sign-Out tracking).
+- **Nov 29, 2026 — Official MV Player & Visual Redesign:** Embedded official IVE / Starship **YouTube MV** playback directly inside the full-screen player, refreshed app-wide typography, and streamlined the Home feed (**The Six Members**, **Latest Updates**, rotating **Featured Release**, and **Next Celebration**).
+- **Nov 2026 — Hardened Mobile Builds & Zero-Touch Live Updates:** Added signed/hardened **Android APK** and **iOS IPA** CI/CD releases alongside automatic over-the-air bundle syncing on app launch.
+
+</details>
 
 <div align="center">
 
