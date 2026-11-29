@@ -78,6 +78,12 @@ service cloud.firestore {
       allow create, update: if isOwner(userId) && isValidUserDoc(request.resource.data);
     }
 
+    match /auditLogs/{logId} {
+      allow read: if isAdmin();
+      allow create: if isAdmin() && isBoundedMap(request.resource.data, 10);
+      allow update, delete: if false;
+    }
+
     // Explicit default deny catch-all
     match /{document=**} {
       allow read, write: if false;

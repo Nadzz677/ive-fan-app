@@ -13,6 +13,7 @@ import {
   Eye,
   FileText,
   FolderKanban,
+  History,
   Image as ImageIcon,
   ListMusic,
   Lock,
@@ -21,6 +22,7 @@ import {
   Newspaper,
   Play,
   Plus,
+  RefreshCw,
   Rocket,
   RotateCcw,
   Search,
@@ -36,6 +38,12 @@ import {
   X,
 } from "lucide-react";
 import { getAdminTheme } from "@/components/admin/apex-theme";
+import {
+  recordAuditLog,
+  refreshAuditLogs,
+  useAuditLogs,
+  type AuditActionType,
+} from "@/lib/audit-log";
 import { useAuth } from "@/lib/auth";
 import {
   isItunesPreviewUrl,
@@ -65,8 +73,53 @@ import { ArtworkImage } from "@/components/ArtworkImage";
 import { cn } from "@/lib/utils";
 import type { Album, AlbumType, Member, NewsItem, Track, TrackLanguage } from "@/types";
 
-type AdminTab = "albums" | "tracks" | "members" | "news" | "hero" | "seed";
+type AdminTab = "albums" | "tracks" | "members" | "news" | "hero" | "seed" | "audit";
 type AdminColorMode = "dark" | "light";
+
+const AUDIT_ACTION_TYPES: AuditActionType[] = [
+  "Push Live",
+  "Stage Album",
+  "Delete Album",
+  "Stage Song",
+  "Delete Song",
+  "Stage Member",
+  "Stage News",
+  "Delete News",
+  "Stage Config",
+  "Discard Draft",
+  "Clear Queue",
+  "Seed Catalog",
+];
+
+function formatAuditTime(ms: number) {
+  try {
+    return new Date(ms).toLocaleString("en-GB", {
+      day: "2-digit",
+      month: "short",
+      hour: "2-digit",
+      minute: "2-digit",
+      hour12: true,
+    });
+  } catch {
+    return "";
+  }
+}
+
+function getAuditBadgeClass(action: AuditActionType) {
+  if (action === "Push Live" || action === "Seed Catalog") {
+    return "border-[#5ce1b8]/40 bg-[#5ce1b8]/15 text-[#5ce1b8]";
+  }
+  if (
+    action === "Delete Album" ||
+    action === "Delete Song" ||
+    action === "Delete News" ||
+    action === "Discard Draft" ||
+    action === "Clear Queue"
+  ) {
+    return "border-[#e04f67]/40 bg-[#e04f67]/15 text-[#e04f67]";
+  }
+  return "border-[#c9c4f6]/40 bg-[#c9c4f6]/15 text-[#c9c4f6]";
+}
 
 const ADMIN_THEME_KEY = "ive-dive-archive:admin-theme";
 
@@ -319,10 +372,39 @@ function AdminStudioWorkspace({
 }) {
   const { albums, tracks, members, news, config, getAlbumTracks } = useCatalog();
   const { changes, pendingCount } = useStagedCatalog();
+  const auditLogs = useAuditLogs(true);
   const queryClient = useQueryClient();
   const handleOpenFanPreview = onOpenFanPreview;
 
   const [tab, setTab] = useState<AdminTab>("albums");
+  const [auditActionFilter, setAuditActionFilter] = useState<"ALL" | AuditActionType>("ALL");
+  const [auditSearchQuery, setAuditSearchQuery] = useState("");
+  const [auditRefreshing, setAuditRefreshing] = useState(false);
+  const [auditUpdatedAt, setAuditUpdatedAt] = useState<number>(() => Date.now());
+
+  const logAudit = (
+    action: AuditActionType,
+    details: string,
+    auditStatus: "staged" | "live" | "discarded" = "staged",
+  ) => {
+    void recordAuditLog({
+      adminEmail: email,
+      action,
+      details,
+      status: auditStatus,
+    });
+    setAuditUpdatedAt(Date.now());
+  };
+
+  const handleRefreshAuditLogs = async () => {
+    setAuditRefreshing(true);
+    try {
+      await refreshAuditLogs();
+      setAuditUpdatedAt(Date.now());
+    } finally {
+      setAuditRefreshing(false);
+    }
+  };
   const [status, setStatus] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [globalSearch, setGlobalSearch] = useState("");
@@ -450,6 +532,10 @@ function AdminStudioWorkspace({
     };
 
     stageAlbumSave(album);
+    logAudit(
+      "Stage Album",
+      `${existing ? "Updated" : "Added"} album "${album.title}" (${album.type}, ${album.releaseDate})`,
+    );
     resetAlbumForm();
     setSelectedAlbumId(id);
     setStatus(`Staged album "${album.title}". Click "Push Live Changes" when ready.`);
@@ -604,6 +690,10 @@ function AdminStudioWorkspace({
     };
 
     stageTrackSave(track, parentAlbum);
+    logAudit(
+      "Stage Song",
+      `${editingTrackId ? "Updated" : "Added"} song "${track.title}" in ${parentAlbum?.title ?? selectedAlbumId}${trimmedMvYt ? " (with Official MV)" : ""}`,
+    );
     resetTrackForm();
     setStatus(`Staged song "${track.title}". Click "Push Live Changes" when ready.`);
   };
@@ -644,6 +734,7 @@ function AdminStudioWorkspace({
     };
 
     stageMemberSave(updated);
+    logAudit("Stage Member", `Updated member profile for "${updated.name}"`);
     setStatus(`Staged profile edits for ${updated.name}. Click "Push Live Changes" when ready.`);
   };
 
@@ -694,6 +785,10 @@ function AdminStudioWorkspace({
     };
 
     stageNewsSave(item);
+    logAudit(
+      "Stage News",
+      `${editingNewsId ? "Updated" : "Added"} news "${item.title}" (${item.category})`,
+    );
     resetNewsForm();
     setStatus(`Staged news "${item.title}". Click "Push Live Changes" when ready.`);
   };
@@ -705,6 +800,7 @@ function AdminStudioWorkspace({
       featuredAlbumId: nextAlbumId,
       featuredTrackId: chosenTrack,
     });
+    logAudit("Stage Config", `Set Featured Era "${nextAlbumId}" (Track: "${chosenTrack}")`);
     setStatus(`Staged Featured Era "${nextAlbumId}". Click "Push Live Changes" when ready.`);
   };
 
@@ -724,6 +820,7 @@ function AdminStudioWorkspace({
     }
     const nextList = [...heroImagesList, heroCheck.value];
     stageAppConfigSave({ heroImages: nextList });
+    logAudit("Stage Config", `Added Home Hero Photo (Slide ${nextList.length})`);
     setNewHeroUrl("");
     setStatus(
       `Staged new Home Screen Hero Photo (Slide ${nextList.length}). Click "Push Live" when ready!`,
@@ -740,6 +837,10 @@ function AdminStudioWorkspace({
       const downloadUrl = await uploadHeroImageToStorage(file, (pct) => setHeroUploadProgress(pct));
       const nextList = [...heroImagesList, downloadUrl];
       stageAppConfigSave({ heroImages: nextList });
+      logAudit(
+        "Stage Config",
+        `Uploaded Home Hero Photo "${file.name}" (Slide ${nextList.length})`,
+      );
       setStatus(
         `Uploaded "${file.name}" and added as Slide ${nextList.length} on the Home Screen! Click "Push Live" to publish.`,
       );
@@ -763,6 +864,7 @@ function AdminStudioWorkspace({
     nextList[index] = nextList[targetIdx]!;
     nextList[targetIdx] = temp;
     stageAppConfigSave({ heroImages: nextList });
+    logAudit("Stage Config", `Reordered Home Hero Photo to Slide ${targetIdx + 1}`);
     setStatus(`Reordered Home Screen Hero Photo to Slide ${targetIdx + 1}.`);
   };
 
@@ -773,6 +875,7 @@ function AdminStudioWorkspace({
     }
     const nextList = heroImagesList.filter((_, idx) => idx !== index);
     stageAppConfigSave({ heroImages: nextList });
+    logAudit("Stage Config", `Removed Home Hero Photo Slide ${index + 1}`);
     setStatus(
       `Removed Slide ${index + 1} (${nextList.length} hero photo${nextList.length === 1 ? "" : "s"} remaining).`,
     );
@@ -780,6 +883,7 @@ function AdminStudioWorkspace({
 
   const handleResetDefaultHeroPhotos = () => {
     stageAppConfigSave({ heroImages: DEFAULT_HERO_IMAGES });
+    logAudit("Stage Config", "Restored baseline IVE Hero Photos");
     setStatus('Restored baseline IVE Hero Photos. Click "Push Live" to apply.');
   };
 
@@ -795,6 +899,7 @@ function AdminStudioWorkspace({
       return;
     }
     stageAppConfigSave({ welcomeImage: welcomeCheck.value });
+    logAudit("Stage Config", "Updated Welcome Tour Cover Photo (Slide 1)");
     setWelcomePhotoInput("");
     setStatus(
       'Staged new Welcome Tour Cover Photo (Slide 1)! Click "Push Live Changes" to publish.',
@@ -809,6 +914,7 @@ function AdminStudioWorkspace({
     try {
       const downloadUrl = await uploadHeroImageToStorage(file);
       stageAppConfigSave({ welcomeImage: downloadUrl });
+      logAudit("Stage Config", `Uploaded Welcome Tour Cover Photo "${file.name}"`);
       setStatus(
         `Uploaded "${file.name}" as the Welcome Tour Cover Photo (Slide 1)! Click "Push Live Changes" to publish.`,
       );
@@ -828,9 +934,19 @@ function AdminStudioWorkspace({
     if (pendingCount === 0) return;
     setBusy(true);
     setStatus(null);
+    const pushedSummary = changes
+      .slice(0, 6)
+      .map((c) => c.label)
+      .join(", ");
+    const extraCount = changes.length > 6 ? ` (+${changes.length - 6} more)` : "";
     try {
       const committed = await pushStagedChangesToFirestore();
       await refreshCatalog();
+      logAudit(
+        "Push Live",
+        `Pushed ${committed} change${committed === 1 ? "" : "s"} live: ${pushedSummary}${extraCount}`,
+        "live",
+      );
       setStatus(`Pushed ${committed} change${committed === 1 ? "" : "s"} live to Firestore!`);
     } catch (err: unknown) {
       setStatus(err instanceof Error ? err.message : "Failed to push live changes.");
@@ -845,6 +961,11 @@ function AdminStudioWorkspace({
     try {
       const res = await seedFirestoreCatalog();
       await refreshCatalog();
+      logAudit(
+        "Seed Catalog",
+        `Seeded ${res.albums} albums, ${res.tracks} tracks, ${res.news} news & ${res.members} members to Firestore`,
+        "live",
+      );
       setStatus(
         `Seeded ${res.albums} albums, ${res.tracks} tracks, ${res.news} news & ${res.members} members live to Firestore.`,
       );
@@ -982,7 +1103,30 @@ function AdminStudioWorkspace({
       group: "SYSTEM",
       icon: Database,
     },
+    {
+      id: "audit",
+      label: "Audit Log",
+      subtitle: "Record of every staged, discarded, and pushed admin action saved in the system.",
+      group: "SYSTEM",
+      count: auditLogs.length,
+      icon: History,
+    },
   ];
+
+  const filteredAuditLogs = useMemo(() => {
+    const q = auditSearchQuery.trim().toLowerCase();
+    return auditLogs.filter((entry) => {
+      if (auditActionFilter !== "ALL" && entry.action !== auditActionFilter) return false;
+      if (q) {
+        return (
+          entry.details.toLowerCase().includes(q) ||
+          entry.adminEmail.toLowerCase().includes(q) ||
+          entry.action.toLowerCase().includes(q)
+        );
+      }
+      return true;
+    });
+  }, [auditLogs, auditActionFilter, auditSearchQuery]);
 
   const activeNavMeta = navItems.find((item) => item.id === tab) ?? navItems[0]!;
 
@@ -1286,7 +1430,15 @@ function AdminStudioWorkspace({
               <button
                 type="button"
                 disabled={busy}
-                onClick={clearAllStagedChanges}
+                onClick={() => {
+                  const countSnapshot = pendingCount;
+                  clearAllStagedChanges();
+                  logAudit(
+                    "Clear Queue",
+                    `Cleared ${countSnapshot} staged change${countSnapshot === 1 ? "" : "s"} from queue`,
+                    "discarded",
+                  );
+                }}
                 className={cn(
                   "inline-flex items-center gap-1 rounded-xl border px-3 py-2 text-xs font-medium transition-colors hover:border-[#e04f67] hover:text-[#e04f67]",
                   secondaryBtn,
@@ -1475,7 +1627,14 @@ function AdminStudioWorkspace({
                     <span className={cn("max-w-[240px] truncate", headingText)}>{c.label}</span>
                     <button
                       type="button"
-                      onClick={() => discardStagedChange(c)}
+                      onClick={() => {
+                        discardStagedChange(c);
+                        logAudit(
+                          "Discard Draft",
+                          `Discarded staged change: ${c.label}`,
+                          "discarded",
+                        );
+                      }}
                       aria-label={`Discard ${c.label}`}
                       className={cn("ml-1 rounded p-0.5 hover:text-[#e04f67]", subText)}
                     >
@@ -1623,6 +1782,7 @@ function AdminStudioWorkspace({
                               type="button"
                               onClick={() => {
                                 stageAlbumDelete(a.id);
+                                logAudit("Delete Album", `Staged deletion of album "${a.title}"`);
                                 setStatus(`Staged deletion of album "${a.title}".`);
                               }}
                               title={`Delete ${a.title}`}
@@ -2051,6 +2211,7 @@ function AdminStudioWorkspace({
                                 onClick={() => {
                                   const parent = albums.find((a) => a.id === t.albumId);
                                   stageTrackDelete(t, parent);
+                                  logAudit("Delete Song", `Staged deletion of song "${t.title}"`);
                                   setStatus(`Staged deletion of song "${t.title}".`);
                                 }}
                                 title={`Delete ${t.title}`}
@@ -2702,6 +2863,7 @@ function AdminStudioWorkspace({
                               type="button"
                               onClick={() => {
                                 stageNewsDelete(item.id);
+                                logAudit("Delete News", `Staged deletion of news "${item.title}"`);
                                 setStatus(`Staged deletion of news "${item.title}".`);
                               }}
                               title={`Delete ${item.title}`}
@@ -3282,6 +3444,139 @@ function AdminStudioWorkspace({
                       </span>
                     </li>
                   </ul>
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* ================================================================= */}
+          {/* TAB 7: AUDIT LOG (ADMIN ACTION HISTORY)                           */}
+          {/* ================================================================= */}
+          {tab === "audit" && (
+            <div className="space-y-4">
+              <div className={cn("rounded-xl border p-4", panelBg)}>
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <div className="flex flex-wrap items-center gap-3">
+                    <span className={cn("text-xs font-medium", subText)}>Action type</span>
+                    <select
+                      value={auditActionFilter}
+                      onChange={(e) =>
+                        setAuditActionFilter(e.target.value as "ALL" | AuditActionType)
+                      }
+                      aria-label="Filter audit logs by action type"
+                      className={cn(
+                        "rounded-lg border px-3 py-1.5 text-xs outline-none transition-colors",
+                        isLight
+                          ? "border-slate-300 bg-white text-slate-900"
+                          : "border-[#2f3b47] bg-[#182028] text-white",
+                      )}
+                    >
+                      <option value="ALL">All ({auditLogs.length})</option>
+                      {AUDIT_ACTION_TYPES.map((actionType) => (
+                        <option key={actionType} value={actionType}>
+                          {actionType}
+                        </option>
+                      ))}
+                    </select>
+                    <span className={cn("font-mono text-[10px]", mutedMonoText)}>
+                      Updated {formatAuditTime(auditUpdatedAt)}
+                    </span>
+                  </div>
+
+                  <div className="flex items-center gap-2">
+                    <div className="relative">
+                      <Search
+                        size={13}
+                        className={cn("pointer-events-none absolute top-2.5 left-3", subText)}
+                      />
+                      <input
+                        type="search"
+                        value={auditSearchQuery}
+                        onChange={(e) => setAuditSearchQuery(e.target.value)}
+                        placeholder="Search details or email..."
+                        className={cn(
+                          "w-56 rounded-lg border py-1.5 pr-3 pl-8 text-xs outline-none transition-colors sm:w-64",
+                          isLight
+                            ? "border-slate-300 bg-white text-slate-900 placeholder:text-slate-400"
+                            : "border-[#2f3b47] bg-[#182028] text-white placeholder:text-[#7c8c9c]",
+                        )}
+                      />
+                    </div>
+                    <button
+                      type="button"
+                      disabled={auditRefreshing}
+                      onClick={() => void handleRefreshAuditLogs()}
+                      title="Refresh audit logs"
+                      aria-label="Refresh audit logs"
+                      className={cn(
+                        "inline-flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-medium transition-colors disabled:opacity-50",
+                        secondaryBtn,
+                      )}
+                    >
+                      <RefreshCw size={13} className={cn(auditRefreshing && "animate-spin")} />
+                      <span className="hidden sm:inline">Refresh</span>
+                    </button>
+                  </div>
+                </div>
+
+                <div className={cn("mt-4 overflow-x-auto rounded-lg border", borderClass)}>
+                  <table className="w-full min-w-[640px] border-collapse text-left text-xs">
+                    <thead>
+                      <tr
+                        className={cn(
+                          "border-b font-mono text-[10px] uppercase tracking-wider",
+                          borderClass,
+                          subPanelBg,
+                          mutedMonoText,
+                        )}
+                      >
+                        <th className="px-4 py-3 font-semibold">Time</th>
+                        <th className="px-4 py-3 font-semibold">Admin</th>
+                        <th className="px-4 py-3 font-semibold">Action</th>
+                        <th className="px-4 py-3 font-semibold">Details</th>
+                      </tr>
+                    </thead>
+                    <tbody className={cn("divide-y", dividerClass)}>
+                      {filteredAuditLogs.length === 0 ? (
+                        <tr>
+                          <td colSpan={4} className={cn("px-4 py-10 text-center text-xs", subText)}>
+                            {auditLogs.length === 0
+                              ? "No admin actions recorded yet. Stage or push changes to see them logged here."
+                              : "No audit entries match your current filter."}
+                          </td>
+                        </tr>
+                      ) : (
+                        filteredAuditLogs.map((entry) => (
+                          <tr key={entry.id} className={cn("transition-colors", rowHover)}>
+                            <td
+                              className={cn(
+                                "whitespace-nowrap px-4 py-3 font-mono text-[11px]",
+                                subText,
+                              )}
+                            >
+                              {formatAuditTime(entry.timestampMs)}
+                            </td>
+                            <td className={cn("whitespace-nowrap px-4 py-3 text-xs", headingText)}>
+                              {entry.adminEmail}
+                            </td>
+                            <td className="whitespace-nowrap px-4 py-3">
+                              <span
+                                className={cn(
+                                  "inline-flex items-center rounded-full border px-2.5 py-0.5 font-mono text-[10px] font-semibold",
+                                  getAuditBadgeClass(entry.action),
+                                )}
+                              >
+                                {entry.action}
+                              </span>
+                            </td>
+                            <td className={cn("px-4 py-3 text-xs leading-relaxed", headingText)}>
+                              {entry.details}
+                            </td>
+                          </tr>
+                        ))
+                      )}
+                    </tbody>
+                  </table>
                 </div>
               </div>
             </div>
