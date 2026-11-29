@@ -1,5 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Clock, Heart, ListMusic } from "lucide-react";
 import { useCatalog } from "@/lib/catalog";
 import { useFavorites } from "@/lib/favorites";
@@ -83,6 +83,23 @@ function MusicPage() {
   }, [mode, langFilter, albumFilter, favorites.song, recentTracks, tracks, getTrack]);
 
   const queue = useMemo(() => visible.map((t) => t.id), [visible]);
+
+  // Progressive frame-batched track mounting so rapid tab switches paint in <16ms
+  const [renderLimit, setRenderLimit] = useState(24);
+
+  useEffect(() => {
+    setRenderLimit(24);
+  }, [mode, langFilter, albumFilter]);
+
+  useEffect(() => {
+    if (renderLimit >= visible.length) return;
+    const rafId = window.requestAnimationFrame(() => {
+      setRenderLimit((prev) => Math.min(visible.length, prev + 28));
+    });
+    return () => window.cancelAnimationFrame(rafId);
+  }, [renderLimit, visible.length]);
+
+  const renderedTracks = useMemo(() => visible.slice(0, renderLimit), [visible, renderLimit]);
 
   return (
     <div>
@@ -173,8 +190,8 @@ function MusicPage() {
 
       <div className="mt-4 px-3">
         <div className="editorial-rule divide-y divide-white/[0.06] border-t pt-1">
-          {visible.map((track, idx) => (
-            <div key={track.id} className="py-0.5">
+          {renderedTracks.map((track, idx) => (
+            <div key={track.id} className="cv-song-row py-0.5">
               <SongCard track={track} queue={queue} index={idx + 1} />
             </div>
           ))}

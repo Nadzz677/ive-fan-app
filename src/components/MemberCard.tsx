@@ -15,7 +15,7 @@ export function MemberCard({
   const badge = index !== undefined ? `NO. ${String(index).padStart(2, "0")}` : undefined;
 
   return (
-    <div className={compact ? "relative w-28 shrink-0 snap-start" : "relative"}>
+    <div className={compact ? "relative w-28 shrink-0 snap-start" : "cv-grid-card relative"}>
       <Link
         to="/members/$memberId"
         params={{ memberId: member.id }}
@@ -27,7 +27,8 @@ export function MemberCard({
             src={member.image}
             alt={`${member.name} portrait artwork`}
             kind="member"
-            loading="lazy"
+            loading="eager"
+            fetchPriority="high"
             width={768}
             height={1024}
             className="object-top transition-transform duration-700 ease-out group-hover:scale-[1.06]"

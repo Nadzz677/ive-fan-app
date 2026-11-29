@@ -143,7 +143,7 @@ function HomePage() {
         className="relative min-h-[430px] h-[66vh] max-h-[560px] select-none overflow-hidden bg-surface touch-pan-y"
       >
         {/* Top Bar (Settings button on top-right; top-left DIVE ARCHIVE writing removed) */}
-        <div className="absolute inset-x-0 top-0 z-20 flex items-center justify-end px-5 pt-4">
+        <div className="absolute inset-x-0 top-0 z-20 flex items-center justify-end px-5 pt-[calc(var(--safe-top)+0.75rem)]">
           <Link
             to="/settings"
             aria-label="Settings"

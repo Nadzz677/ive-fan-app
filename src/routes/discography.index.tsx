@@ -64,6 +64,8 @@ function DiscographyPage() {
                 kind="album"
                 width={512}
                 height={512}
+                loading="eager"
+                fetchPriority="high"
                 className="transition-transform duration-500 group-hover:scale-105"
               />
             </div>
@@ -88,7 +90,7 @@ function DiscographyPage() {
 
       {/* Year-Grouped Shelves */}
       <div className="space-y-9 px-5">
-        {groupedByYear.map(([year, list]) => (
+        {groupedByYear.map(([year, list], groupIndex) => (
           <section key={year}>
             <div className="editorial-rule mb-4 flex items-baseline justify-between border-b pb-2">
               <h2 className="font-editorial text-3xl font-semibold leading-none">{year}</h2>
@@ -97,8 +99,12 @@ function DiscographyPage() {
               </span>
             </div>
             <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4">
-              {list.map((album) => (
-                <AlbumCard key={album.id} album={album} />
+              {list.map((album, itemIndex) => (
+                <AlbumCard
+                  key={album.id}
+                  album={album}
+                  priority={groupIndex === 0 || (groupIndex === 1 && itemIndex < 2)}
+                />
               ))}
             </div>
           </section>

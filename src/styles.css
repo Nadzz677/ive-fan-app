@@ -49,6 +49,7 @@
 
 :root {
   --radius: 1.25rem;
+  --safe-top: env(safe-area-inset-top, 0px);
   --background: oklch(0.14 0.035 292);
   --foreground: oklch(0.97 0.008 300);
   --card: oklch(0.19 0.04 293);
@@ -751,4 +752,57 @@
   .era-pill-toast {
     display: none !important;
   }
+}
+
+html[data-native="true"] {
+  --safe-top: max(env(safe-area-inset-top, 0px), 34px);
+}
+
+.status-bar-scrim {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: calc(var(--safe-top) + 14px);
+  z-index: 40;
+  pointer-events: none;
+  background: linear-gradient(
+    to bottom,
+    color-mix(in oklab, var(--background) 92%, black) 0%,
+    color-mix(in oklab, var(--background) 65%, transparent) 62%,
+    transparent 100%
+  );
+  backdrop-filter: blur(8px);
+  -webkit-mask-image: linear-gradient(to bottom, black 55%, transparent 100%);
+  mask-image: linear-gradient(to bottom, black 55%, transparent 100%);
+}
+
+@keyframes artwork-shimmer {
+  0% {
+    background-position: -200% 0;
+  }
+  100% {
+    background-position: 200% 0;
+  }
+}
+
+.artwork-shimmer {
+  background: linear-gradient(
+    90deg,
+    color-mix(in oklab, var(--surface) 90%, transparent) 25%,
+    color-mix(in oklab, var(--primary) 14%, var(--surface)) 50%,
+    color-mix(in oklab, var(--surface) 90%, transparent) 75%
+  );
+  background-size: 200% 100%;
+  animation: artwork-shimmer 1.35s ease-in-out infinite;
+}
+
+.cv-song-row {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 68px;
+}
+
+.cv-grid-card {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 240px;
 }

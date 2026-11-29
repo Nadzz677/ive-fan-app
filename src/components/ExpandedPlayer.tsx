@@ -174,7 +174,7 @@ export function ExpandedPlayer() {
         <div className="stage-gradient absolute inset-0" aria-hidden="true" />
 
         {/* MAIN SCROLLABLE EXPANDED PLAYER BODY */}
-        <div className="relative flex h-full flex-col overflow-y-auto overscroll-contain px-5 pt-3 pb-10 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+        <div className="relative flex h-full flex-col overflow-y-auto overscroll-contain px-5 pt-[calc(var(--safe-top)+0.75rem)] pb-10 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
           {/* Drag handle / header */}
           <div
             className="shrink-0 select-none pb-2"
@@ -625,7 +625,7 @@ export function ExpandedPlayer() {
             />
 
             {/* Top Sticky Fullscreen Header (Collapse Button + Song Title & Artist + Minimize Icon) */}
-            <div className="relative z-10 flex shrink-0 items-center justify-between gap-3 px-5 pt-4 pb-3">
+            <div className="relative z-10 flex shrink-0 items-center justify-between gap-3 px-5 pt-[calc(var(--safe-top)+0.75rem)] pb-3">
               <button
                 type="button"
                 onClick={(e) => {

@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Disc3, Music, Sparkles, User } from "lucide-react";
 import { sanitizeHttpsUrl } from "@/lib/url-security";
 import { cn } from "@/lib/utils";
@@ -12,6 +12,7 @@ export interface ArtworkImageProps {
   width?: number;
   height?: number;
   loading?: "lazy" | "eager";
+  fetchPriority?: "high" | "low" | "auto";
   fallbackIconSize?: number;
   showEmptyLabel?: boolean;
 }
@@ -25,31 +26,49 @@ export function ArtworkImage({
   width = 1024,
   height = 1024,
   loading = "lazy",
+  fetchPriority = "auto",
   fallbackIconSize,
   showEmptyLabel = false,
 }: ArtworkImageProps) {
   const [hasError, setHasError] = useState(false);
+  const [isLoaded, setIsLoaded] = useState(false);
+  const imgRef = useRef<HTMLImageElement>(null);
   const safeSrc = sanitizeHttpsUrl(src, { allowRelative: true });
 
-  // Reset error status if the source URL changes
+  // Reset error & loaded states if URL changes, and skip shimmer immediately if cached
   useEffect(() => {
     setHasError(false);
+    const el = imgRef.current;
+    setIsLoaded(Boolean(el && el.complete && el.naturalWidth > 0));
   }, [safeSrc]);
 
   const hasValidImage = Boolean(safeSrc && !hasError);
 
   if (hasValidImage && safeSrc) {
     return (
-      <img
-        src={safeSrc}
-        alt={alt}
-        width={width}
-        height={height}
-        loading={loading}
-        referrerPolicy="no-referrer"
-        onError={() => setHasError(true)}
-        className={cn("h-full w-full object-cover", className)}
-      />
+      <div className="relative h-full w-full overflow-hidden">
+        {!isLoaded && (
+          <div aria-hidden="true" className="artwork-shimmer pointer-events-none absolute inset-0" />
+        )}
+        <img
+          ref={imgRef}
+          src={safeSrc}
+          alt={alt}
+          width={width}
+          height={height}
+          loading={loading}
+          fetchPriority={fetchPriority}
+          decoding="async"
+          referrerPolicy="no-referrer"
+          onLoad={() => setIsLoaded(true)}
+          onError={() => setHasError(true)}
+          className={cn(
+            "h-full w-full object-cover transition-opacity duration-300",
+            isLoaded ? "opacity-100" : "opacity-0",
+            className,
+          )}
+        />
+      </div>
     );
   }
 

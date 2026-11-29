@@ -68,7 +68,10 @@ const DEFAULT_CONFIG: AppConfig = {
 
 const prewarmedUrls = new Set<string>();
 
-function prewarmImageUrls(urls: (string | undefined)[]) {
+function prewarmImageUrls(
+  urls: (string | undefined)[],
+  priority: "high" | "low" | "auto" = "auto",
+) {
   if (typeof window === "undefined") return;
   for (const raw of urls) {
     const url = sanitizeHttpsUrl(raw, { allowRelative: true });
@@ -76,6 +79,9 @@ function prewarmImageUrls(urls: (string | undefined)[]) {
     prewarmedUrls.add(url);
     const img = new window.Image();
     img.decoding = "async";
+    if (priority !== "auto") {
+      (img as HTMLImageElement & { fetchPriority?: string }).fetchPriority = priority;
+    }
     img.referrerPolicy = "no-referrer";
     img.src = url;
   }
@@ -542,12 +548,28 @@ let liveConfigCache: AppConfig = (() => {
   };
 })();
 
-// Prewarm any cached database artwork URLs immediately on startup
+// Prioritize Welcome Tour, Member portraits, and top 4 latest 2026 album covers first,
+// then defer older archive covers & news thumbnails so initial paint/portraits never starve.
 if (typeof window !== "undefined") {
-  prewarmImageUrls(liveAlbumsCache.map((a) => a.cover));
-  prewarmImageUrls(liveMembersCache.map((m) => m.image));
-  prewarmImageUrls(liveNewsCache.map((n) => n.image));
-  prewarmImageUrls([...liveConfigCache.heroImages, liveConfigCache.welcomeImage]);
+  prewarmImageUrls(
+    [
+      liveConfigCache.welcomeImage,
+      liveConfigCache.heroImages[0],
+      ...liveMembersCache.map((m) => m.image),
+      ...liveAlbumsCache.slice(0, 4).map((a) => a.cover),
+    ],
+    "high",
+  );
+  window.setTimeout(() => {
+    prewarmImageUrls(
+      [
+        ...liveAlbumsCache.slice(4).map((a) => a.cover),
+        ...liveNewsCache.map((n) => n.image),
+        ...liveConfigCache.heroImages.slice(1),
+      ],
+      "low",
+    );
+  }, 700);
 }
 
 export function getLiveAlbum(id?: string): Album | undefined {
@@ -633,7 +655,18 @@ function parseAlbumsSnapshot(snap: QuerySnapshot<DocumentData>): Album[] {
   );
   liveAlbumsCache = sorted;
   writeLocalCache(CACHE_KEYS.albums, sorted);
-  prewarmImageUrls(sorted.map((a) => a.cover));
+  prewarmImageUrls(
+    sorted.slice(0, 4).map((a) => a.cover),
+    "high",
+  );
+  if (typeof window !== "undefined" && sorted.length > 4) {
+    window.setTimeout(() => {
+      prewarmImageUrls(
+        sorted.slice(4).map((a) => a.cover),
+        "low",
+      );
+    }, 600);
+  }
   return sorted;
 }
 
@@ -690,7 +723,10 @@ function parseMembersSnapshot(snap: QuerySnapshot<DocumentData>): Member[] {
 
   liveMembersCache = ordered;
   writeLocalCache(CACHE_KEYS.members, ordered);
-  prewarmImageUrls(ordered.map((m) => m.image));
+  prewarmImageUrls(
+    ordered.map((m) => m.image),
+    "high",
+  );
   return ordered;
 }
 

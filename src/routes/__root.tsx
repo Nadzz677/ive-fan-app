@@ -150,14 +150,23 @@ function RootShell({ children }: { children: ReactNode }) {
 function RootComponent() {
   const { queryClient } = Route.useRouteContext();
   const pathname = useRouterState({ select: (s) => s.location.pathname });
-  const isDesktopAdminRoute =
-    !Capacitor.isNativePlatform() && pathname.startsWith(STUDIO_ROUTE_PATH);
+  const isNative = Capacitor.isNativePlatform();
+  const isDesktopAdminRoute = !isNative && pathname.startsWith(STUDIO_ROUTE_PATH);
+
+  useEffect(() => {
+    if (isNative) {
+      document.documentElement.dataset.native = "true";
+    } else {
+      delete document.documentElement.dataset.native;
+    }
+  }, [isNative]);
 
   return (
     <QueryClientProvider client={queryClient}>
       <AuthProvider>
         <ThemeProvider>
           <ThemeTransitionOverlay />
+          {!isDesktopAdminRoute && <div aria-hidden="true" className="status-bar-scrim" />}
           {isDesktopAdminRoute ? (
             <Outlet />
           ) : (

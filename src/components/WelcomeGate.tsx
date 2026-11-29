@@ -161,7 +161,7 @@ export function WelcomeGate({ children }: { children: React.ReactNode }) {
     <div
       onTouchStart={handleTouchStart}
       onTouchEnd={handleTouchEnd}
-      className="stage-gradient relative flex min-h-screen flex-col justify-between overflow-hidden px-6 pt-8 pb-10"
+      className="stage-gradient relative flex min-h-screen flex-col justify-between overflow-hidden px-6 pt-[calc(var(--safe-top)+1rem)] pb-10"
     >
       {/* Top Bar: Only right-aligned Skip button */}
       <div className="mx-auto flex w-full max-w-md items-center justify-end">
@@ -207,6 +207,9 @@ export function WelcomeGate({ children }: { children: React.ReactNode }) {
                     <img
                       src={welcomeCoverUrl}
                       alt="IVE Dive Archive Welcome"
+                      loading="eager"
+                      fetchPriority="high"
+                      decoding="async"
                       className="h-full w-full rounded-[1.75rem] object-cover object-center shadow-inner"
                     />
                   ) : (
@@ -302,6 +305,8 @@ export function WelcomeGate({ children }: { children: React.ReactNode }) {
                         src={m.image?.trim() || getMemberImage(m.id)}
                         alt={m.name}
                         kind="member"
+                        loading="eager"
+                        fetchPriority="high"
                         className="h-full w-full object-cover object-top"
                       />
                       <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/75 via-transparent to-transparent" />

@@ -51,13 +51,13 @@ export function BottomNav() {
   const lastHapticIdxRef = useRef<number | null>(null);
   const deflateTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-  // Preload all 5 main tab route chunks once at idle so switching never stutters
+  // Preload all 5 main tab route chunks immediately after mount so rapid switching is instant
   useEffect(() => {
     const id = window.setTimeout(() => {
       for (const item of items) {
         void router.preloadRoute({ to: item.to }).catch(() => {});
       }
-    }, 350);
+    }, 100);
     return () => window.clearTimeout(id);
   }, [router]);
 
@@ -189,7 +189,6 @@ export function BottomNav() {
   const commitNavigation = (targetIdx: number, fromDrag = false) => {
     const targetItem = items[targetIdx];
     if (!targetItem) return;
-    setOptimisticIndex(targetIdx);
     setHoveredIndex(null);
     targetPosRef.current = targetIdx;
     // Keep the Liquid Glass bubble inflated briefly while gliding to the tapped tab, then softly deflate!
@@ -197,6 +196,10 @@ export function BottomNav() {
     setIsEngaged(true);
     kickSpringLoop();
     scheduleDeflate(fromDrag ? 110 : 280);
+    if (pathname === targetItem.to && targetIdx === activeIndex) {
+      return;
+    }
+    setOptimisticIndex(targetIdx);
     triggerNavHaptic(ImpactStyle.Light);
     startTransition(() => {
       void navigate({ to: targetItem.to });

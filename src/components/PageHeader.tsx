@@ -10,7 +10,7 @@ export function PageHeader({
   action?: React.ReactNode;
 }) {
   return (
-    <header className="fade-up px-5 pb-5 pt-7">
+    <header className="fade-up px-5 pb-5 pt-[calc(var(--safe-top)+1.5rem)]">
       {(eyebrow || action) && (
         <div className="mb-2 flex items-center justify-between gap-3">
           {eyebrow ? (
