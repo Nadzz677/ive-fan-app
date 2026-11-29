@@ -1,5 +1,5 @@
 import { memo } from "react";
-import { FileText, Pause, Play } from "lucide-react";
+import { Pause, Play } from "lucide-react";
 import type { Track } from "@/types";
 import { trackDuration } from "@/data/albums";
 import { useCatalog } from "@/lib/catalog";
@@ -108,40 +108,16 @@ export const SongCard = memo(function SongCard({
         </div>
       </div>
 
-      {/* Editorial Track Title, Badges & Era Subtitle */}
+      {/* Editorial Track Title & Era Subtitle */}
       <div className="min-w-0 flex-1">
-        <div className="flex items-center gap-1.5">
-          <p
-            className={cn(
-              "truncate text-[14px] font-semibold tracking-tight transition-colors",
-              isCurrent ? "text-primary" : "text-foreground",
-            )}
-          >
-            {track.title}
-          </p>
-
-          {track.isTitleTrack && (
-            <span className="shrink-0 rounded-full border border-primary/35 bg-primary/12 px-1.5 py-[1px] font-mono text-[8px] font-bold uppercase tracking-[0.14em] text-primary">
-              Title
-            </span>
+        <p
+          className={cn(
+            "truncate text-[14px] font-semibold tracking-tight transition-colors",
+            isCurrent ? "text-primary" : "text-foreground",
           )}
-
-          {track.isSolo && (
-            <span className="shrink-0 rounded-full border border-accent/35 bg-accent/12 px-1.5 py-[1px] font-mono text-[8px] font-bold uppercase tracking-[0.14em] text-accent">
-              Solo
-            </span>
-          )}
-
-          {track.lyricsAvailable && (
-            <span
-              title="Lyrics available"
-              className="inline-flex shrink-0 items-center rounded bg-white/[0.08] px-1 py-[1.5px] font-mono text-[8px] font-semibold uppercase tracking-wider text-muted-foreground"
-            >
-              <FileText size={8} className="mr-0.5 text-primary/80" />
-              LYR
-            </span>
-          )}
-        </div>
+        >
+          {track.title}
+        </p>
 
         <div className="mt-0.5 flex items-center gap-1.5 text-[11.5px] text-muted-foreground">
           <span className="truncate font-medium text-foreground/70">{track.artist ?? "IVE"}</span>

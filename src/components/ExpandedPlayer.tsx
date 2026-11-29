@@ -33,8 +33,6 @@ export function ExpandedPlayer() {
     isPlaying,
     progress,
     effectiveDuration,
-    hasRealAudio,
-    audioSourceKind,
     shuffle,
     repeat,
     expanded,
@@ -262,25 +260,14 @@ export function ExpandedPlayer() {
 
             {/* 2. Track Metadata */}
             <div className="mt-5">
-              <div className="flex items-center justify-between gap-2">
-                <div className="min-w-0 flex-1">
-                  <div className="flex items-center gap-2">
-                    <h2 className="truncate text-2xl font-bold leading-tight">
-                      {currentTrack.title}
-                    </h2>
-                    {hasRealAudio && (
-                      <span className="shrink-0 rounded-full border border-primary/40 bg-primary/15 px-2 py-0.5 font-mono text-[9px] font-semibold uppercase tracking-wider text-primary">
-                        {audioSourceKind === "direct" ? "⚡ Direct HD Audio" : "● Live Audio"}
-                      </span>
-                    )}
-                  </div>
-                  <p className="mt-1 truncate text-sm text-muted-foreground">
-                    {currentTrack.artist ?? "IVE"} · {album?.title}
-                    {currentTrack.language && currentTrack.language !== "Korean" && (
-                      <span className="ml-1.5 opacity-75">({currentTrack.language})</span>
-                    )}
-                  </p>
-                </div>
+              <div className="min-w-0">
+                <h2 className="truncate text-2xl font-bold leading-tight">{currentTrack.title}</h2>
+                <p className="mt-1 truncate text-sm text-muted-foreground">
+                  {currentTrack.artist ?? "IVE"} · {album?.title}
+                  {currentTrack.language && currentTrack.language !== "Korean" && (
+                    <span className="ml-1.5 opacity-75">({currentTrack.language})</span>
+                  )}
+                </p>
               </div>
             </div>
 
@@ -293,9 +280,13 @@ export function ExpandedPlayer() {
               </div>
             </div>
 
-            {/* 4. Playback Transport Controls */}
+            {/* 4. Option 1: Liquid Glass Pill Dock + Gradient Halo Play */}
             <div
-              className="mt-3 flex items-center justify-between"
+              className="mt-4 flex items-center justify-between rounded-full border border-white/15 bg-white/[0.06] px-2.5 py-2 backdrop-blur-2xl"
+              style={{
+                boxShadow:
+                  "inset 0 1px 1px rgba(255, 255, 255, 0.22), inset 0 -1px 1px rgba(0, 0, 0, 0.25), 0 16px 38px -14px rgba(0, 0, 0, 0.65)",
+              }}
               onPointerDown={(e) => e.stopPropagation()}
             >
               <button
@@ -304,25 +295,27 @@ export function ExpandedPlayer() {
                 aria-label="Shuffle"
                 aria-pressed={shuffle}
                 className={cn(
-                  "press relative grid h-11 w-11 place-items-center rounded-full transition-colors",
+                  "press relative grid h-10 w-10 place-items-center rounded-full border transition-all",
                   shuffle
-                    ? "bg-primary/20 font-bold text-primary shadow-sm"
-                    : "text-muted-foreground hover:text-foreground",
+                    ? "border-primary/45 bg-primary/20 text-primary shadow-[0_0_16px_-4px_var(--primary)]"
+                    : "border-transparent text-muted-foreground hover:bg-white/[0.06] hover:text-foreground",
                 )}
               >
-                <Shuffle size={18} />
+                <Shuffle size={17} />
                 {shuffle && (
-                  <span className="absolute right-2 bottom-2 h-1.5 w-1.5 rounded-full bg-primary" />
+                  <span className="absolute right-2 bottom-1.5 h-1.5 w-1.5 rounded-full bg-primary" />
                 )}
               </button>
+
               <button
                 type="button"
                 onClick={previous}
                 aria-label="Previous track"
-                className="press grid h-12 w-12 place-items-center rounded-full text-foreground transition-colors hover:text-primary"
+                className="press grid h-11 w-11 place-items-center rounded-full border border-white/12 bg-white/[0.07] text-foreground shadow-sm transition-all hover:bg-white/[0.14] hover:text-primary"
               >
-                <SkipBack size={26} />
+                <SkipBack size={21} className="fill-current" />
               </button>
+
               <button
                 type="button"
                 onClick={(e) => {
@@ -331,30 +324,48 @@ export function ExpandedPlayer() {
                   toggle();
                 }}
                 aria-label={isPlaying ? "Pause" : "Play"}
-                className="press grid h-16 w-16 place-items-center rounded-full bg-primary text-primary-foreground shadow-lg glow"
+                className={cn(
+                  "press -my-2 grid h-16 w-16 place-items-center rounded-full text-primary-foreground ring-1 ring-white/40 transition-all",
+                  isPlaying && "glow",
+                )}
+                style={{
+                  background: "linear-gradient(135deg, var(--primary) 0%, var(--accent) 100%)",
+                  boxShadow: isPlaying
+                    ? "inset 0 1px 2px rgba(255, 255, 255, 0.45), 0 0 28px -2px var(--primary)"
+                    : "inset 0 1px 2px rgba(255, 255, 255, 0.4), 0 10px 24px -6px rgba(0, 0, 0, 0.65)",
+                }}
               >
-                {isPlaying ? <Pause size={28} /> : <Play size={28} className="ml-1" />}
+                {isPlaying ? (
+                  <Pause size={27} className="fill-current" />
+                ) : (
+                  <Play size={27} className="ml-0.5 fill-current" />
+                )}
               </button>
+
               <button
                 type="button"
                 onClick={next}
                 aria-label="Next track"
-                className="press grid h-12 w-12 place-items-center rounded-full text-foreground transition-colors hover:text-primary"
+                className="press grid h-11 w-11 place-items-center rounded-full border border-white/12 bg-white/[0.07] text-foreground shadow-sm transition-all hover:bg-white/[0.14] hover:text-primary"
               >
-                <SkipForward size={26} />
+                <SkipForward size={21} className="fill-current" />
               </button>
+
               <button
                 type="button"
                 onClick={cycleRepeat}
                 aria-label={`Repeat: ${repeat}`}
                 className={cn(
-                  "press grid h-11 w-11 place-items-center rounded-full transition-colors",
+                  "press relative grid h-10 w-10 place-items-center rounded-full border transition-all",
                   repeat !== "off"
-                    ? "bg-primary/20 font-bold text-primary shadow-sm"
-                    : "text-muted-foreground hover:text-foreground",
+                    ? "border-primary/45 bg-primary/20 text-primary shadow-[0_0_16px_-4px_var(--primary)]"
+                    : "border-transparent text-muted-foreground hover:bg-white/[0.06] hover:text-foreground",
                 )}
               >
-                {repeat === "one" ? <Repeat1 size={18} /> : <Repeat size={18} />}
+                {repeat === "one" ? <Repeat1 size={17} /> : <Repeat size={17} />}
+                {repeat !== "off" && (
+                  <span className="absolute right-2 bottom-1.5 h-1.5 w-1.5 rounded-full bg-primary" />
+                )}
               </button>
             </div>
 

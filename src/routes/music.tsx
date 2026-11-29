@@ -27,12 +27,13 @@ export const Route = createFileRoute("/music")({
   component: MusicPage,
 });
 
-type Mode = "all" | "titles" | "solos" | "favorites" | "recent";
+type Mode = "all" | "titles" | "bsides" | "solos" | "favorites" | "recent";
 type LangFilter = "all" | "Korean" | "Japanese" | "English";
 
 const modes: { id: Mode; label: string }[] = [
   { id: "all", label: "All songs" },
   { id: "titles", label: "Title tracks" },
+  { id: "bsides", label: "B-sides" },
   { id: "solos", label: "Member solos" },
   { id: "favorites", label: "Favorites" },
   { id: "recent", label: "Recently played" },
@@ -46,10 +47,9 @@ const langFilters: { id: LangFilter; label: string }[] = [
 ];
 
 function MusicPage() {
-  const { albums, tracks, getTrack } = useCatalog();
+  const { tracks, getTrack } = useCatalog();
   const [mode, setMode] = useState<Mode>("all");
   const [langFilter, setLangFilter] = useState<LangFilter>("all");
-  const [albumFilter, setAlbumFilter] = useState<string>("all");
   const { favorites } = useFavorites();
   const recentIds = useRecentlyPlayed();
 
@@ -66,21 +66,18 @@ function MusicPage() {
           ? recentTracks
           : mode === "titles"
             ? tracks.filter((t) => t.isTitleTrack)
-            : mode === "solos"
-              ? tracks.filter((t) => t.isSolo)
-              : tracks;
+            : mode === "bsides"
+              ? tracks.filter((t) => !t.isTitleTrack && !t.isSolo)
+              : mode === "solos"
+                ? tracks.filter((t) => t.isSolo)
+                : tracks;
 
-    if (mode === "all") {
-      if (langFilter !== "all") {
-        list = list.filter((t) => t.language === langFilter);
-      }
-      if (albumFilter !== "all") {
-        list = list.filter((t) => t.albumId === albumFilter || t.releaseIds.includes(albumFilter));
-      }
+    if (mode === "all" && langFilter !== "all") {
+      list = list.filter((t) => t.language === langFilter);
     }
 
     return list;
-  }, [mode, langFilter, albumFilter, favorites.song, recentTracks, tracks, getTrack]);
+  }, [mode, langFilter, favorites.song, recentTracks, tracks, getTrack]);
 
   const queue = useMemo(() => visible.map((t) => t.id), [visible]);
 
@@ -89,7 +86,7 @@ function MusicPage() {
 
   useEffect(() => {
     setRenderLimit(24);
-  }, [mode, langFilter, albumFilter]);
+  }, [mode, langFilter]);
 
   useEffect(() => {
     if (renderLimit >= visible.length) return;
@@ -128,47 +125,24 @@ function MusicPage() {
       </div>
 
       {mode === "all" && (
-        <>
-          {/* Language filter pills */}
-          <div className="mt-2 flex gap-1.5 overflow-x-auto px-4 pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-            {langFilters.map((opt) => (
-              <button
-                key={opt.id}
-                type="button"
-                onClick={() => setLangFilter(opt.id)}
-                aria-pressed={langFilter === opt.id}
-                className={cn(
-                  "press min-h-8 shrink-0 rounded-full px-3 text-[11px] font-semibold transition-colors",
-                  langFilter === opt.id
-                    ? "bg-accent/20 text-accent border border-accent/40"
-                    : "glass-panel text-muted-foreground/90 border border-transparent",
-                )}
-              >
-                {opt.label}
-              </button>
-            ))}
-          </div>
-
-          {/* Album filter pills */}
-          <div className="mt-1.5 flex gap-2 overflow-x-auto px-4 pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-            {[{ id: "all", title: "Every album" }, ...albums].map((option) => (
-              <button
-                key={option.id}
-                type="button"
-                onClick={() => setAlbumFilter(option.id)}
-                aria-pressed={albumFilter === option.id}
-                className={cn(
-                  "press min-h-8 shrink-0 rounded-full border px-3 text-[11px] font-medium transition-colors",
-                  albumFilter === option.id
-                    ? "border-primary/60 bg-primary/15 text-primary"
-                    : "border-glass-border bg-glass text-muted-foreground",
-                )}
-              >
-                {option.title}
-              </button>
-            ))}
-          </div>
-        </>
+        <div className="mt-2 flex gap-1.5 overflow-x-auto px-4 pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+          {langFilters.map((opt) => (
+            <button
+              key={opt.id}
+              type="button"
+              onClick={() => setLangFilter(opt.id)}
+              aria-pressed={langFilter === opt.id}
+              className={cn(
+                "press min-h-8 shrink-0 rounded-full px-3 text-[11px] font-semibold transition-colors",
+                langFilter === opt.id
+                  ? "bg-accent/20 text-accent border border-accent/40"
+                  : "glass-panel text-muted-foreground/90 border border-transparent",
+              )}
+            >
+              {opt.label}
+            </button>
+          ))}
+        </div>
       )}
 
       {mode === "recent" && recentTracks.length > 0 && (
@@ -234,15 +208,12 @@ function MusicPage() {
             <EmptyState
               icon={<ListMusic size={22} />}
               title="No matching songs found"
-              description="Try switching language or album filters to keep listening."
+              description="Try switching language filters to keep listening."
               action={
-                mode === "all" && (langFilter !== "all" || albumFilter !== "all") ? (
+                mode === "all" && langFilter !== "all" ? (
                   <button
                     type="button"
-                    onClick={() => {
-                      setLangFilter("all");
-                      setAlbumFilter("all");
-                    }}
+                    onClick={() => setLangFilter("all")}
                     className="press inline-flex min-h-11 items-center rounded-full bg-primary px-5 text-xs font-semibold text-primary-foreground glow"
                   >
                     Reset filters
