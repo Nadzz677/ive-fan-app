@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { useRouterState } from "@tanstack/react-router";
-import { Pause, Play, Shuffle, SkipBack, SkipForward } from "lucide-react";
+import { Pause, Play, SkipForward } from "lucide-react";
 import { trackDuration } from "@/data/albums";
 import { useCatalog } from "@/lib/catalog";
 import { usePlayerControls, usePlayerProgress } from "@/lib/player";
@@ -25,18 +25,8 @@ function DockedProgressBar({
 }
 
 export function MusicPlayer() {
-  const {
-    currentTrack,
-    isPlaying,
-    shuffle,
-    expanded,
-    toggle,
-    next,
-    previous,
-    seek,
-    toggleShuffle,
-    setExpanded,
-  } = usePlayerControls();
+  const { currentTrack, isPlaying, expanded, toggle, next, previous, seek, setExpanded } =
+    usePlayerControls();
 
   const pathname = useRouterState({ select: (s) => s.location.pathname });
   const [dragX, setDragX] = useState(0);
@@ -154,11 +144,11 @@ export function MusicPlayer() {
           transition: swiping ? "none" : "transform 0.28s var(--ease-spring)",
         }}
         className={cn(
-          "glass-panel relative mx-auto max-w-md cursor-pointer select-none overflow-hidden rounded-[14px] px-2.5 pb-0.5 pt-1.5 touch-pan-y transition-shadow",
+          "glass-panel relative mx-auto max-w-md cursor-pointer select-none overflow-hidden rounded-[20px] border border-white/15 px-3 pt-2.5 pb-1 touch-pan-y transition-shadow",
           swiping && "ring-1 ring-primary/50 shadow-lg",
         )}
       >
-        {/* Subtle internal ambient aura behind the Spotify-style bar */}
+        {/* Subtle internal ambient aura behind the mini player */}
         <div
           aria-hidden="true"
           className="pointer-events-none absolute inset-x-4 -bottom-2 h-6 opacity-35 blur-xl"
@@ -168,76 +158,39 @@ export function MusicPlayer() {
           }}
         />
 
-        <div className="relative flex items-center gap-2.5">
-          {/* Spotify-style rounded-square album cover */}
-          <div className="h-9 w-9 shrink-0 overflow-hidden rounded-[6px] border border-white/15 bg-surface shadow-md">
+        <div className="relative flex items-center gap-3">
+          {/* Rounded-square album cover */}
+          <div className="h-10 w-10 shrink-0 overflow-hidden rounded-[10px] border border-white/15 bg-surface shadow-md">
             <ArtworkImage
               src={getTrackArtwork(currentTrack)}
               alt={`${currentTrack.title} artwork`}
               kind="song"
               loading="lazy"
-              width={72}
-              height={72}
+              width={80}
+              height={80}
               className="h-full w-full object-cover"
             />
           </div>
 
-          {/* Compact Spotify-style Title • Artist/Album */}
+          {/* Clean 2-Line Title + Artist • Album */}
           <div className="min-w-0 flex-1">
-            <div className="flex items-center gap-1.5">
-              <span className="truncate text-xs font-bold tracking-tight text-foreground">
-                {currentTrack.title}
-              </span>
-              <span className="shrink-0 text-[10px] text-muted-foreground">•</span>
-              <span className="truncate text-[11px] font-medium text-muted-foreground">
-                {currentTrack.artist ?? "IVE"}
-              </span>
-            </div>
-            <span className="block truncate font-mono text-[9px] uppercase tracking-wider text-primary/90">
-              {album?.title ?? "IVE Archive"}
-            </span>
+            <p className="truncate text-[13px] font-bold leading-tight tracking-tight text-foreground">
+              {currentTrack.title}
+            </p>
+            <p className="mt-0.5 truncate text-[10px] font-medium uppercase tracking-[0.06em] text-muted-foreground">
+              {currentTrack.artist ?? "IVE"} • {album?.title ?? "IVE Archive"}
+            </p>
           </div>
 
-          {/* Right Controls: Shuffle, Favorite, Prev, Play/Pause, Next */}
+          {/* Right Controls: Favorite, Circular Play/Pause, Next */}
           <div
-            className="flex shrink-0 items-center gap-0.5"
+            className="flex shrink-0 items-center gap-1.5"
             onPointerDown={(e) => e.stopPropagation()}
             onClick={(e) => e.stopPropagation()}
           >
-            <button
-              type="button"
-              aria-label={shuffle ? "Shuffle on" : "Shuffle off"}
-              aria-pressed={shuffle}
-              onPointerDown={(e) => e.stopPropagation()}
-              onClick={(e) => {
-                e.stopPropagation();
-                toggleShuffle();
-              }}
-              className={cn(
-                "press relative grid h-7 w-7 place-items-center rounded-full transition-colors",
-                shuffle ? "text-primary" : "text-muted-foreground hover:text-foreground",
-              )}
-            >
-              <Shuffle size={13} />
-              {shuffle && <span className="absolute bottom-0.5 h-1 w-1 rounded-full bg-primary" />}
-            </button>
-
             <div onClick={(e) => e.stopPropagation()} onPointerDown={(e) => e.stopPropagation()}>
               <FavoriteButton kind="song" id={currentTrack.id} size="sm" />
             </div>
-
-            <button
-              type="button"
-              aria-label="Previous track"
-              onPointerDown={(e) => e.stopPropagation()}
-              onClick={(e) => {
-                e.stopPropagation();
-                previous();
-              }}
-              className="press grid h-7 w-7 place-items-center rounded-full text-muted-foreground hover:text-foreground"
-            >
-              <SkipBack size={14} />
-            </button>
 
             <button
               type="button"
@@ -248,12 +201,12 @@ export function MusicPlayer() {
                 if (expanded || Date.now() - lastExpandToggleRef.current < 320) return;
                 toggle();
               }}
-              className="press grid h-8 w-8 place-items-center rounded-full text-foreground hover:text-primary"
+              className="press grid h-9 w-9 place-items-center rounded-full border border-white/15 bg-white/12 text-foreground shadow-sm backdrop-blur-md transition-colors hover:bg-white/20 hover:text-primary"
             >
               {isPlaying ? (
-                <Pause size={17} className="fill-current" />
+                <Pause size={16} className="fill-current" />
               ) : (
-                <Play size={17} className="ml-0.5 fill-current" />
+                <Play size={16} className="ml-0.5 fill-current" />
               )}
             </button>
 
@@ -265,16 +218,16 @@ export function MusicPlayer() {
                 e.stopPropagation();
                 next();
               }}
-              className="press grid h-7 w-7 place-items-center rounded-full text-muted-foreground hover:text-foreground"
+              className="press grid h-8 w-8 place-items-center rounded-full text-muted-foreground transition-colors hover:text-foreground"
             >
-              <SkipForward size={14} />
+              <SkipForward size={16} />
             </button>
           </div>
         </div>
 
         {/* Flush Curly Glowing Aura Progress Seam between Mini Player and BottomNav */}
         <div
-          className="relative -mx-1 mt-0.5"
+          className="relative -mx-0.5 mt-1.5"
           onClick={(e) => e.stopPropagation()}
           onPointerDown={(e) => e.stopPropagation()}
         >
