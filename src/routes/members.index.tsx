@@ -30,8 +30,8 @@ function MembersPage() {
         subtitle="Select a photocard to open the editorial profile and solo spotlight."
       />
       <div className="grid grid-cols-2 gap-3.5 px-5 sm:grid-cols-3">
-        {members.map((member, i) => (
-          <MemberCard key={member.id} member={member} index={i + 1} />
+        {members.map((member) => (
+          <MemberCard key={member.id} member={member} />
         ))}
       </div>
     </div>

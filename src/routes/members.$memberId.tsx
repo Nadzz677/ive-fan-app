@@ -47,11 +47,10 @@ function SpecRow({ label, value }: { label: string; value: string }) {
 
 function MemberDetail() {
   const { memberId } = Route.useParams();
-  const { tracks, members, getMember } = useCatalog();
+  const { tracks, getMember } = useCatalog();
   const member = getMember(memberId);
   if (!member) throw notFound();
 
-  const memberIndex = members.findIndex((m) => m.id === member.id) + 1;
   const memberSolos = tracks.filter((t) => t.isSolo && t.member === member.id);
 
   return (
@@ -79,9 +78,6 @@ function MemberDetail() {
         />
         <div className="absolute inset-x-0 top-[calc(var(--safe-top)+0.75rem)] flex items-center justify-between px-5">
           <BackLink to="/members" label="Members" />
-          <span className="rounded-full bg-background/60 px-3 py-1 font-mono text-[9px] font-semibold uppercase tracking-[0.22em] text-foreground/90 backdrop-blur-md">
-            NO. {String(memberIndex).padStart(2, "0")} // IVE
-          </span>
         </div>
 
         <div className="fade-up absolute inset-x-0 bottom-0 flex items-end justify-between gap-3 px-5 pb-5">

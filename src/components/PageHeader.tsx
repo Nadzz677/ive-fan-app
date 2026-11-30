@@ -23,7 +23,7 @@ export function PageHeader({
           {action && <div>{action}</div>}
         </div>
       )}
-      <h1 className="font-editorial text-[2.6rem] font-semibold leading-[1.02] tracking-tight">
+      <h1 className="font-editorial text-[1.95rem] font-semibold leading-[1.06] tracking-tight sm:text-[2.25rem]">
         {title}
       </h1>
       {subtitle && (
@@ -53,7 +53,7 @@ export function SectionHeader({
         </p>
       )}
       <div className="mt-0.5 flex items-baseline justify-between gap-3">
-        <h2 className="font-editorial text-[1.65rem] font-semibold leading-tight">{title}</h2>
+        <h2 className="font-editorial text-[1.4rem] font-semibold leading-tight">{title}</h2>
         {action}
       </div>
     </div>

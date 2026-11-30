@@ -149,32 +149,36 @@ export function CurvedProgress({
           className="opacity-65 transition-colors"
         />
 
-        {/* Wide Colorful Aura Emission Layer (Underneath active wave) */}
-        <path
-          d={pathD}
-          fill="none"
-          stroke={`url(#${auraGradId})`}
-          strokeWidth={strokeWidth * 2.5}
-          strokeLinecap="round"
-          pathLength={1000}
-          strokeDasharray={1000}
-          strokeDashoffset={dashOffset}
-          className="opacity-65 blur-[3px] transition-[stroke-dashoffset] duration-150 ease-out"
-        />
+        {/* Wide Colorful Aura Emission Layer (hidden at 0:00 to avoid round-cap glow dot artifact) */}
+        {pct > 0.1 && (
+          <path
+            d={pathD}
+            fill="none"
+            stroke={`url(#${auraGradId})`}
+            strokeWidth={strokeWidth * 2.5}
+            strokeLinecap="round"
+            pathLength={1000}
+            strokeDasharray={1000}
+            strokeDashoffset={dashOffset}
+            className="opacity-65 blur-[3px] transition-[stroke-dashoffset] duration-150 ease-out"
+          />
+        )}
 
         {/* Played Active Track with multi-color gradient and dual bloom filter */}
-        <path
-          d={pathD}
-          fill="none"
-          stroke={`url(#${gradId})`}
-          strokeWidth={strokeWidth}
-          strokeLinecap="round"
-          pathLength={1000}
-          strokeDasharray={1000}
-          strokeDashoffset={dashOffset}
-          className="transition-[stroke-dashoffset] duration-150 ease-out"
-          filter={`url(#${glowId})`}
-        />
+        {pct > 0.1 && (
+          <path
+            d={pathD}
+            fill="none"
+            stroke={`url(#${gradId})`}
+            strokeWidth={strokeWidth}
+            strokeLinecap="round"
+            pathLength={1000}
+            strokeDasharray={1000}
+            strokeDashoffset={dashOffset}
+            className="transition-[stroke-dashoffset] duration-150 ease-out"
+            filter={`url(#${glowId})`}
+          />
+        )}
       </svg>
 
       {/* Accessible Hidden Range Input */}

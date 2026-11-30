@@ -5,7 +5,6 @@ import {
   Film,
   Languages,
   Maximize2,
-  Minimize2,
   Pause,
   Play,
   Repeat,
@@ -701,17 +700,7 @@ export function ExpandedPlayer() {
                 </p>
               </div>
 
-              <button
-                type="button"
-                onClick={(e) => {
-                  e.stopPropagation();
-                  setLyricsFullscreen(false);
-                }}
-                aria-label="Exit fullscreen lyrics"
-                className="press grid h-10 w-10 shrink-0 place-items-center rounded-full border border-white/20 bg-white/10 text-foreground shadow-sm backdrop-blur-xl transition-colors hover:bg-white/20"
-              >
-                <Minimize2 size={16} />
-              </button>
+              <div className="w-10 shrink-0" aria-hidden="true" />
             </div>
 
             {/* Center Frosted Glass Scrollable Full Lyrics Frame */}

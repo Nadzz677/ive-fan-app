@@ -1,19 +1,8 @@
 import { Link } from "@tanstack/react-router";
 import type { Member } from "@/types";
 import { ArtworkImage } from "./ArtworkImage";
-import { FavoriteButton } from "./FavoriteButton";
 
-export function MemberCard({
-  member,
-  compact = false,
-  index,
-}: {
-  member: Member;
-  compact?: boolean;
-  index?: number;
-}) {
-  const badge = index !== undefined ? `NO. ${String(index).padStart(2, "0")}` : undefined;
-
+export function MemberCard({ member, compact = false }: { member: Member; compact?: boolean }) {
   return (
     <div className={compact ? "relative w-28 shrink-0 snap-start" : "cv-grid-card relative"}>
       <Link
@@ -53,22 +42,16 @@ export function MemberCard({
           aria-hidden="true"
         />
 
-        {badge && (
-          <span className="pointer-events-none absolute left-2.5 top-2.5 rounded-full bg-background/70 px-2 py-0.5 font-mono text-[8px] font-semibold tracking-[0.2em] text-foreground/90 backdrop-blur-md">
-            {badge}
-          </span>
-        )}
-
         <div
           className={
-            compact ? "absolute inset-x-0 bottom-0 p-2.5" : "absolute inset-x-0 bottom-0 p-3.5"
+            compact ? "absolute inset-x-0 bottom-0 p-2.5" : "absolute inset-x-0 bottom-0 p-3"
           }
         >
           <p
             className={
               compact
-                ? "font-editorial truncate text-lg font-semibold leading-tight"
-                : "font-editorial truncate text-[1.45rem] font-semibold leading-none"
+                ? "font-editorial truncate text-sm font-semibold leading-tight"
+                : "font-editorial truncate text-[1.05rem] font-semibold leading-tight sm:text-lg"
             }
           >
             {member.name}
@@ -80,12 +63,6 @@ export function MemberCard({
           </p>
         </div>
       </Link>
-
-      {!compact && (
-        <div className="absolute right-2.5 top-2.5 z-10">
-          <FavoriteButton kind="member" id={member.id} size="sm" />
-        </div>
-      )}
     </div>
   );
 }

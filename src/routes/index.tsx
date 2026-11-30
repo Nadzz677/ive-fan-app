@@ -277,8 +277,8 @@ function HomePage() {
           }
         />
         <div className="flex gap-3 overflow-x-auto snap-x snap-mandatory px-5 pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-          {members.map((member, i) => (
-            <MemberCard key={member.id} member={member} compact index={i + 1} />
+          {members.map((member) => (
+            <MemberCard key={member.id} member={member} compact />
           ))}
         </div>
       </section>
