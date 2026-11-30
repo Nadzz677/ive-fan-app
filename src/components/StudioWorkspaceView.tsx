@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
 import {
@@ -39,17 +39,14 @@ import {
 } from "lucide-react";
 import { getAdminTheme } from "@/components/admin/apex-theme";
 import {
+  AUDIT_ACTION_TYPES,
   recordAuditLog,
   refreshAuditLogs,
   useAuditLogs,
   type AuditActionType,
 } from "@/lib/audit-log";
 import { useAuth } from "@/lib/auth";
-import {
-  isItunesPreviewUrl,
-  uploadHeroImageToStorage,
-  uploadTrackAudioToStorage,
-} from "@/lib/audio-sources";
+import { uploadHeroImageToStorage, uploadTrackAudioToStorage } from "@/lib/admin-uploads";
 import {
   clearAllStagedChanges,
   DEFAULT_HERO_IMAGES,
@@ -67,31 +64,15 @@ import {
   useCatalog,
   useStagedCatalog,
 } from "@/lib/catalog";
-import { extractYouTubeId, resolveDirectAudioUrl } from "@/lib/player";
-import { validateAdminHttpsInput } from "@/lib/url-security";
+import { formatDuration } from "@/lib/format";
+import { extractYouTubeId, isItunesPreviewUrl, resolveDirectAudioUrl } from "@/lib/media-urls";
+import { sanitizeHttpsUrl, validateAdminHttpsInput } from "@/lib/url-security";
 import { ArtworkImage } from "@/components/ArtworkImage";
 import { cn } from "@/lib/utils";
 import type { Album, AlbumType, Member, NewsItem, Track, TrackLanguage } from "@/types";
 
 type AdminTab = "albums" | "tracks" | "members" | "news" | "hero" | "seed" | "audit";
 type AdminColorMode = "dark" | "light";
-
-const AUDIT_ACTION_TYPES: AuditActionType[] = [
-  "Admin Sign-In",
-  "Admin Sign-Out",
-  "Push Live",
-  "Stage Album",
-  "Delete Album",
-  "Stage Song",
-  "Delete Song",
-  "Stage Member",
-  "Stage News",
-  "Delete News",
-  "Stage Config",
-  "Discard Draft",
-  "Clear Queue",
-  "Seed Catalog",
-];
 
 function formatAuditTime(ms: number) {
   try {
@@ -144,13 +125,6 @@ function slugify(value: string) {
     .trim()
     .replace(/[^a-z0-9]+/g, "-")
     .replace(/^-+|-+$/g, "");
-}
-
-function formatDurationMmSs(seconds?: number) {
-  const total = seconds ?? 180;
-  const mins = Math.floor(total / 60);
-  const secs = total % 60;
-  return `${mins}:${String(secs).padStart(2, "0")}`;
 }
 
 function AdminLoginGate({
@@ -312,7 +286,7 @@ function AdminLoginGate({
 }
 
 export function StudioWorkspaceView() {
-  const { isAdmin, email, signInAdmin, signOutAdmin, setPreviewingFanApp } = useAuth();
+  const { isAdmin, loading, email, signInAdmin, signOutAdmin, setPreviewingFanApp } = useAuth();
   const navigate = useNavigate();
 
   // Admin Light / Dark theme state (persisted in localStorage)
@@ -344,6 +318,22 @@ export function StudioWorkspaceView() {
     setPreviewingFanApp(true);
     void navigate({ to: "/" });
   };
+
+  if (loading) {
+    return (
+      <div
+        className={cn(
+          "flex min-h-screen items-center justify-center font-sans",
+          isLight ? "bg-[#f3f5f8] text-[#1b242d]" : "bg-[#1f262d] text-[#eef3f7]",
+        )}
+      >
+        <div className="flex items-center gap-3 rounded-2xl border border-[#2c3c4a] bg-[#181e24]/90 px-5 py-3.5 text-xs font-medium text-[#d3dde6] shadow-lg">
+          <RefreshCw size={15} className="animate-spin text-[#5ce1b8]" />
+          Verifying Studio session…
+        </div>
+      </div>
+    );
+  }
 
   if (!isAdmin) {
     return <AdminLoginGate isLight={isLight} onSignIn={signInAdmin} />;
@@ -404,6 +394,12 @@ function AdminStudioWorkspace({
     try {
       await refreshAuditLogs();
       setAuditUpdatedAt(Date.now());
+    } catch (err: unknown) {
+      setStatus(
+        err instanceof Error
+          ? `Audit refresh failed: ${err.message}`
+          : "Failed to refresh audit logs.",
+      );
     } finally {
       setAuditRefreshing(false);
     }
@@ -473,10 +469,27 @@ function AdminStudioWorkspace({
   const [newsImage, setNewsImage] = useState("");
   const [newsAlbumId, setNewsAlbumId] = useState("");
 
-  // Populate member form whenever selectedMemberId changes
+  const loadedMemberIdRef = useRef<string | null>(null);
+  const editingTrackIdRef = useRef<string | null>(editingTrackId);
+  editingTrackIdRef.current = editingTrackId;
+
+  // Warn before unloading the browser tab when unpublished staged drafts exist in memory
   useEffect(() => {
+    if (pendingCount === 0 || typeof window === "undefined") return;
+    const handleBeforeUnload = (e: BeforeUnloadEvent) => {
+      e.preventDefault();
+      e.returnValue = "";
+    };
+    window.addEventListener("beforeunload", handleBeforeUnload);
+    return () => window.removeEventListener("beforeunload", handleBeforeUnload);
+  }, [pendingCount]);
+
+  // Populate member form only when selectedMemberId actually changes (prevents live snapshots from wiping unsaved edits)
+  useEffect(() => {
+    if (loadedMemberIdRef.current === selectedMemberId) return;
     const m = members.find((item) => item.id === selectedMemberId);
     if (!m) return;
+    loadedMemberIdRef.current = selectedMemberId;
     setMemberName(m.name);
     setMemberKoreanName(m.koreanName);
     setMemberFullName(m.fullName ?? "");
@@ -513,18 +526,25 @@ function AdminStudioWorkspace({
 
   const handleStageAlbum = (e: React.FormEvent) => {
     e.preventDefault();
-    const id = editingAlbumId ?? slugify(albumTitle);
-    if (!id) return;
+    const trimmedTitle = albumTitle.trim();
+    if (!trimmedTitle) {
+      setStatus("Album title is required.");
+      return;
+    }
+    let id = editingAlbumId ?? (slugify(trimmedTitle) || `album-${Date.now().toString(36)}`);
+    if (!editingAlbumId && albums.some((a) => a.id === id)) {
+      id = `${id}-${Date.now().toString(36).slice(-4)}`;
+    }
     const coverCheck = validateAdminHttpsInput(albumCover, "Album Cover URL");
     if (!coverCheck.ok) {
       setStatus(coverCheck.error);
       return;
     }
-    const existing = albums.find((a) => a.id === id);
+    const existing = editingAlbumId ? albums.find((a) => a.id === id) : undefined;
 
     const album: Album = {
       id,
-      title: albumTitle.trim(),
+      title: trimmedTitle,
       type: albumType,
       releaseDate: albumDate,
       language: albumLang,
@@ -575,9 +595,10 @@ function AdminStudioWorkspace({
   const handleAudioFileUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
+    const startedForTrackId = editingTrackId;
     const candidateId =
       editingTrackId ??
-      `${selectedAlbumId}-${slugify(trackTitle || file.name.replace(/\.[^.]+$/, "")).slice(0, 16)}`;
+      `${selectedAlbumId}-${slugify(trackTitle || file.name.replace(/\.[^.]+$/, "")).slice(0, 16) || "track"}`;
 
     setUploadingAudio(true);
     setUploadProgress(0);
@@ -588,6 +609,17 @@ function AdminStudioWorkspace({
         file,
         (pct) => setUploadProgress(pct),
       );
+      logAudit(
+        "Stage Song",
+        `Uploaded audio file "${file.name}" to Storage (${candidateId})`,
+        "live",
+      );
+      if (editingTrackIdRef.current !== startedForTrackId) {
+        setStatus(
+          `Uploaded "${file.name}" to Storage, but active song editor changed before completion.`,
+        );
+        return;
+      }
       setTrackAudioUrl(downloadUrl);
       if (durationSeconds && durationSeconds >= 10) {
         setTrackDurationSec(String(durationSeconds));
@@ -612,6 +644,7 @@ function AdminStudioWorkspace({
     const cleaned: Track = { ...track };
     delete cleaned.audioUrl;
     stageTrackSave(cleaned, parentAlbum);
+    logAudit("Stage Song", `Unlinked direct audio from "${track.title}"`);
     if (editingTrackId === track.id) {
       setTrackAudioUrl("");
     }
@@ -632,6 +665,10 @@ function AdminStudioWorkspace({
       delete cleaned.audioUrl;
       stageTrackSave(cleaned, parentAlbum);
     }
+    logAudit(
+      "Stage Song",
+      `Unlinked ${itunesLinked.length} 30-second iTunes preview audio link${itunesLinked.length === 1 ? "" : "s"}`,
+    );
     if (isItunesPreviewUrl(trackAudioUrl)) {
       setTrackAudioUrl("");
     }
@@ -643,45 +680,59 @@ function AdminStudioWorkspace({
   const handleStageTrack = (e: React.FormEvent) => {
     e.preventDefault();
     if (!trackTitle.trim() || !selectedAlbumId) return;
+    if (/spotify\.com/i.test(trackAudioUrl)) {
+      setStatus(
+        "Spotify web links cannot stream direct audio. Use a direct audio URL or YouTube link instead.",
+      );
+      return;
+    }
     const audioCheck = validateAdminHttpsInput(trackAudioUrl, "Direct Audio URL");
     if (!audioCheck.ok) {
       setStatus(audioCheck.error);
       return;
     }
     const trimmedYt = trackYoutubeUrl.trim();
-    if (trimmedYt && !extractYouTubeId(trimmedYt)) {
+    const parsedYtId = trimmedYt ? extractYouTubeId(trimmedYt) : null;
+    if (trimmedYt && !parsedYtId) {
       setStatus("YouTube field must be a valid YouTube link or 11-character video ID.");
       return;
     }
     const trimmedMvYt = trackMvYoutubeUrl.trim();
-    if (trimmedMvYt && !extractYouTubeId(trimmedMvYt)) {
+    const parsedMvYtId = trimmedMvYt ? extractYouTubeId(trimmedMvYt) : null;
+    if (trimmedMvYt && !parsedMvYtId) {
       setStatus("Official MV field must be a valid YouTube link or 11-character video ID.");
       return;
     }
     const parentAlbum = albums.find((a) => a.id === selectedAlbumId);
+    const existingTrack = editingTrackId ? tracks.find((t) => t.id === editingTrackId) : undefined;
     const existingTracks = getAlbumTracks(selectedAlbumId);
-    const id =
-      editingTrackId ??
-      `${selectedAlbumId}-${existingTracks.length + 1}-${slugify(trackTitle).slice(0, 12)}`;
+    const slugPart = slugify(trackTitle).slice(0, 12) || "track";
+    let id = editingTrackId ?? `${selectedAlbumId}-${existingTracks.length + 1}-${slugPart}`;
+    if (!editingTrackId && tracks.some((t) => t.id === id)) {
+      id = `${id}-${Date.now().toString(36).slice(-4)}`;
+    }
     const parsedDuration = Math.max(30, parseInt(trackDurationSec, 10) || 180);
     const soloMemberObj = trackSoloMember
       ? members.find((m) => m.id === trackSoloMember)
       : undefined;
     const hasLyrics = Boolean(trackLyricsKr.trim() || trackLyricsRom.trim());
+    const mergedReleaseIds = existingTrack?.releaseIds?.length
+      ? Array.from(new Set([...existingTrack.releaseIds, selectedAlbumId]))
+      : [selectedAlbumId];
 
     const track: Track = {
       id,
       title: trackTitle.trim(),
       artist: soloMemberObj ? soloMemberObj.name : "IVE",
       albumId: selectedAlbumId,
-      releaseIds: [selectedAlbumId],
+      releaseIds: mergedReleaseIds,
       duration: parsedDuration,
       isTitleTrack: trackIsTitle,
       language: trackLang,
       version: soloMemberObj ? "Solo" : "Original",
       ...(soloMemberObj ? { isSolo: true, member: soloMemberObj.id } : {}),
-      ...(trimmedYt ? { youtubeUrl: trimmedYt } : {}),
-      ...(trimmedMvYt ? { mvYoutubeUrl: trimmedMvYt } : {}),
+      ...(parsedYtId ? { youtubeUrl: `https://www.youtube.com/watch?v=${parsedYtId}` } : {}),
+      ...(parsedMvYtId ? { mvYoutubeUrl: `https://www.youtube.com/watch?v=${parsedMvYtId}` } : {}),
       ...(audioCheck.value ? { audioUrl: audioCheck.value } : {}),
       ...(hasLyrics
         ? {
@@ -692,10 +743,10 @@ function AdminStudioWorkspace({
         : {}),
     };
 
-    stageTrackSave(track, parentAlbum);
+    stageTrackSave(track, parentAlbum, existingTrack?.albumId);
     logAudit(
       "Stage Song",
-      `${editingTrackId ? "Updated" : "Added"} song "${track.title}" in ${parentAlbum?.title ?? selectedAlbumId}${trimmedMvYt ? " (with Official MV)" : ""}`,
+      `${editingTrackId ? "Updated" : "Added"} song "${track.title}" in ${parentAlbum?.title ?? selectedAlbumId}${parsedMvYtId ? " (with Official MV)" : ""}`,
     );
     resetTrackForm();
     setStatus(`Staged song "${track.title}". Click "Push Live Changes" when ready.`);
@@ -721,7 +772,7 @@ function AdminStudioWorkspace({
       : base.birthYear;
 
     const updated: Member = {
-      ...base,
+      id: base.id,
       name: memberName.trim() || base.name,
       koreanName: memberKoreanName.trim() || base.koreanName,
       position: memberPosition.trim() || base.position,
@@ -729,6 +780,7 @@ function AdminStudioWorkspace({
       tagline: memberTagline.trim() || base.tagline,
       bio: memberBio.trim() || base.bio,
       image: imageCheck.value,
+      color: base.color,
       ...(memberFullName.trim() ? { fullName: memberFullName.trim() } : {}),
       ...(memberBirthday.trim() ? { birthday: memberBirthday.trim() } : {}),
       ...(memberNationality.trim() ? { nationality: memberNationality.trim() } : {}),
@@ -811,6 +863,8 @@ function AdminStudioWorkspace({
     const list = (config.heroImages ?? []).map((u) => u.trim()).filter(Boolean);
     return list.length > 0 ? list : DEFAULT_HERO_IMAGES;
   }, [config.heroImages]);
+  const heroImagesListRef = useRef(heroImagesList);
+  heroImagesListRef.current = heroImagesList;
 
   const handleAddHeroPhotoUrl = (e: React.FormEvent) => {
     e.preventDefault();
@@ -838,7 +892,7 @@ function AdminStudioWorkspace({
     setStatus(null);
     try {
       const downloadUrl = await uploadHeroImageToStorage(file, (pct) => setHeroUploadProgress(pct));
-      const nextList = [...heroImagesList, downloadUrl];
+      const nextList = [...heroImagesListRef.current, downloadUrl];
       stageAppConfigSave({ heroImages: nextList });
       logAudit(
         "Stage Config",
@@ -944,12 +998,16 @@ function AdminStudioWorkspace({
     const extraCount = changes.length > 6 ? ` (+${changes.length - 6} more)` : "";
     try {
       const committed = await pushStagedChangesToFirestore();
-      await refreshCatalog();
       logAudit(
         "Push Live",
         `Pushed ${committed} change${committed === 1 ? "" : "s"} live: ${pushedSummary}${extraCount}`,
         "live",
       );
+      try {
+        await refreshCatalog();
+      } catch {
+        /* push already committed; live onSnapshot will sync */
+      }
       setStatus(`Pushed ${committed} change${committed === 1 ? "" : "s"} live to Firestore!`);
     } catch (err: unknown) {
       setStatus(err instanceof Error ? err.message : "Failed to push live changes.");
@@ -1169,7 +1227,7 @@ function AdminStudioWorkspace({
           key: `track-${t.id}`,
           kind: "Song",
           title: t.title,
-          sub: `${albumTitle} · ${formatDurationMmSs(t.duration)}`,
+          sub: `${albumTitle} · ${formatDuration(t.duration ?? 180)}`,
           onSelect: () => {
             loadTrackIntoForm(t);
             setTab("tracks");
@@ -1221,8 +1279,8 @@ function AdminStudioWorkspace({
     return results;
   }, [globalSearch, albums, tracks, members, news]);
 
-  const adminDisplayName = email ? email.split("@")[0] : "Daniel Carney";
-  const adminInitials = (adminDisplayName || "DA").slice(0, 2).toUpperCase();
+  const adminDisplayName = email ? email.split("@")[0] : "Admin";
+  const adminInitials = (adminDisplayName || "AD").slice(0, 2).toUpperCase();
 
   // ---------------------------------------------------------------------------
   // AUTHENTICATED VIEW: M.R.A. Slate-Petrol Sidebar + Charcoal-Slate Workspace
@@ -2159,7 +2217,7 @@ function AdminStudioWorkspace({
                                 </div>
                                 <p className={cn("mt-0.5 font-mono text-[11px]", subText)}>
                                   {parentAlbumObj ? `${parentAlbumObj.title} · ` : ""}
-                                  {formatDurationMmSs(t.duration)} ({t.duration ?? 180}s) ·{" "}
+                                  {formatDuration(t.duration ?? 180)} ({t.duration ?? 180}s) ·{" "}
                                   {t.language ?? "Korean"}
                                 </p>
                               </div>
@@ -2605,7 +2663,7 @@ function AdminStudioWorkspace({
                                 <span className={cn("font-normal", subText)}>{m.koreanName}</span>
                               </p>
                               <span className={cn("font-mono text-[10px]", mutedMonoText)}>
-                                0{idx + 1}
+                                {String(idx + 1).padStart(2, "0")}
                               </span>
                             </div>
                             <p className="mt-0.5 truncate text-xs text-[#5ce1b8]">{m.position}</p>
@@ -3078,12 +3136,13 @@ function AdminStudioWorkspace({
                             )}
                           >
                             <img
-                              src={imgUrl}
+                              src={sanitizeHttpsUrl(imgUrl, { allowRelative: true }) ?? ""}
                               alt={`Home hero slide ${idx + 1}`}
+                              referrerPolicy="no-referrer"
                               className="h-full w-full object-cover object-center"
                             />
                             <span className="absolute top-1 left-1 rounded bg-black/70 px-1.5 py-0.5 font-mono text-[9px] font-bold text-[#5ce1b8]">
-                              0{idx + 1}
+                              {String(idx + 1).padStart(2, "0")}
                             </span>
                           </div>
 
@@ -3234,8 +3293,9 @@ function AdminStudioWorkspace({
                         )}
                       >
                         <img
-                          src={newHeroUrl}
+                          src={sanitizeHttpsUrl(newHeroUrl, { allowRelative: true }) ?? ""}
                           alt="New hero preview"
+                          referrerPolicy="no-referrer"
                           className="h-full w-full object-cover"
                         />
                       </div>
@@ -3288,8 +3348,9 @@ function AdminStudioWorkspace({
                         )}
                       >
                         <img
-                          src={activeWelcomePhoto}
+                          src={sanitizeHttpsUrl(activeWelcomePhoto, { allowRelative: true }) ?? ""}
                           alt="Welcome tour cover"
+                          referrerPolicy="no-referrer"
                           className="h-full w-full object-cover object-center"
                         />
                       </div>

@@ -15,7 +15,7 @@ interface UpcomingBirthdayInfo {
   nextDate: Date;
 }
 
-export function getUpcomingBirthdays(memberList: Member[] = staticMembers): UpcomingBirthdayInfo[] {
+function getUpcomingBirthdays(memberList: Member[] = staticMembers): UpcomingBirthdayInfo[] {
   const now = new Date();
   const todayMidnight = new Date(now.getFullYear(), now.getMonth(), now.getDate());
 

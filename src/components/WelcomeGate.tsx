@@ -6,6 +6,7 @@ import { useAuth } from "@/lib/auth";
 import { DEFAULT_HERO_IMAGES, useCatalog, useStagedCatalog } from "@/lib/catalog";
 import { STUDIO_ROUTE_PATH } from "@/lib/studio-route";
 import { THEMES } from "@/lib/theme";
+import { sanitizeHttpsUrl } from "@/lib/url-security";
 import { getAlbumArtwork, getMemberImage } from "@/data/imageAssets";
 import { ArtworkImage } from "./ArtworkImage";
 import { cn } from "@/lib/utils";
@@ -22,29 +23,79 @@ function getContinuousOffset(itemIdx: number, phase: number, total: number): num
   return diff;
 }
 
-export function WelcomeGate({ children }: { children: React.ReactNode }) {
-  const {
-    hasCompletedOnboarding,
-    completeOnboarding,
-    replayOnboarding,
-    isPreviewingFanApp,
-    setPreviewingFanApp,
-  } = useAuth();
-  const { albums, members, config } = useCatalog();
+function AdminPreviewBanner({ onReplay }: { onReplay: () => void }) {
+  const { setPreviewingFanApp } = useAuth();
   const { pendingCount } = useStagedCatalog();
   const navigate = useNavigate();
+
+  return (
+    <div className="sticky top-0 z-50 flex items-center justify-between border-b border-[#2c3c4a] bg-[#181e24]/95 px-5 py-2.5 text-[#eef3f7] shadow-md backdrop-blur-md">
+      <div className="flex items-center gap-2.5">
+        <span className="inline-flex h-2 w-2 rounded-full bg-[#5ce1b8]" />
+        <span className="font-mono text-[11px] font-semibold uppercase tracking-wider text-white">
+          Fan App Live Preview
+        </span>
+        {pendingCount > 0 && (
+          <span className="rounded border border-[#f5c43d]/40 bg-[#f5c43d]/15 px-2 py-0.5 font-mono text-[10px] font-semibold text-[#f5c43d]">
+            {pendingCount} Staged Draft{pendingCount === 1 ? "" : "s"} Applied
+          </span>
+        )}
+      </div>
+      <div className="flex items-center gap-2">
+        <button
+          type="button"
+          onClick={onReplay}
+          className="inline-flex items-center gap-1.5 rounded-xl border border-[#313d49] bg-[#222a32] px-3 py-1.5 text-xs font-medium text-[#d3dde6] transition-colors hover:bg-[#2a343e] hover:text-white"
+        >
+          <Sparkles size={12} className="text-[#c9c4f6]" />
+          Preview Welcome Tour
+        </button>
+        <button
+          type="button"
+          onClick={() => {
+            setPreviewingFanApp(false);
+            void navigate({ to: STUDIO_ROUTE_PATH });
+          }}
+          className="inline-flex items-center gap-1.5 rounded-xl bg-[#5ce1b8] px-3.5 py-1.5 text-xs font-semibold text-[#142026] shadow-sm transition-colors hover:bg-[#4dd4aa]"
+        >
+          <ArrowLeft size={13} />
+          Return to Admin Console
+          {pendingCount > 0 && <Rocket size={12} />}
+        </button>
+      </div>
+    </div>
+  );
+}
+
+export function WelcomeGate({ children }: { children: React.ReactNode }) {
+  const { hasCompletedOnboarding, replayOnboarding, isPreviewingFanApp } = useAuth();
   const isNative = Capacitor.isNativePlatform();
+
+  return (
+    <>
+      {hasCompletedOnboarding && !isNative && isPreviewingFanApp && (
+        <AdminPreviewBanner onReplay={replayOnboarding} />
+      )}
+      {children}
+      {!hasCompletedOnboarding && <WelcomeTourOverlay />}
+    </>
+  );
+}
+
+function WelcomeTourOverlay() {
+  const { completeOnboarding } = useAuth();
+  const { albums, members, config } = useCatalog();
 
   const [slide, setSlide] = useState(0);
   const touchStartX = useRef<number | null>(null);
 
-  // Continuous 60fps nonstop elapsed clock (in seconds) for buttery non-stop rotations!
+  // Continuous 60fps elapsed clock — only runs on animated carousel slides (1–3), never on static Slide 0
   const [elapsedSec, setElapsedSec] = useState(0);
 
   const welcomeCoverUrl = useMemo(() => {
-    return (
-      config.welcomeImage?.trim() || config.heroImages?.[0]?.trim() || DEFAULT_HERO_IMAGES[0] || ""
-    );
+    const raw =
+      config.welcomeImage?.trim() || config.heroImages?.[0]?.trim() || DEFAULT_HERO_IMAGES[0] || "";
+    return sanitizeHttpsUrl(raw, { allowRelative: true }) ?? "";
   }, [config.welcomeImage, config.heroImages]);
 
   const rotatingAlbums = useMemo(() => {
@@ -52,11 +103,8 @@ export function WelcomeGate({ children }: { children: React.ReactNode }) {
     return withCovers.length > 0 ? withCovers : albums;
   }, [albums]);
 
-  const isWelcomeVisible = !hasCompletedOnboarding;
-
-  // Nonstop 60fps requestAnimationFrame clock (zero stepping, zero pausing!)
   useEffect(() => {
-    if (!isWelcomeVisible) return;
+    if (slide === 0) return;
     let frameId = 0;
     const startTime = performance.now();
 
@@ -66,57 +114,7 @@ export function WelcomeGate({ children }: { children: React.ReactNode }) {
     };
     frameId = window.requestAnimationFrame(tick);
     return () => window.cancelAnimationFrame(frameId);
-  }, [isWelcomeVisible]);
-
-  // Render the Fan App once onboarding is completed (with a live preview return bar if opened from the Studio console).
-  if (hasCompletedOnboarding) {
-    if (!isNative && isPreviewingFanApp) {
-      return (
-        <>
-          <div className="sticky top-0 z-50 flex items-center justify-between border-b border-[#2c3c4a] bg-[#181e24]/95 px-5 py-2.5 text-[#eef3f7] shadow-md backdrop-blur-md">
-            <div className="flex items-center gap-2.5">
-              <span className="inline-flex h-2 w-2 rounded-full bg-[#5ce1b8]" />
-              <span className="font-mono text-[11px] font-semibold uppercase tracking-wider text-white">
-                Fan App Live Preview
-              </span>
-              {pendingCount > 0 && (
-                <span className="rounded border border-[#f5c43d]/40 bg-[#f5c43d]/15 px-2 py-0.5 font-mono text-[10px] font-semibold text-[#f5c43d]">
-                  {pendingCount} Staged Draft{pendingCount === 1 ? "" : "s"} Applied
-                </span>
-              )}
-            </div>
-            <div className="flex items-center gap-2">
-              <button
-                type="button"
-                onClick={() => {
-                  setSlide(0);
-                  replayOnboarding();
-                }}
-                className="inline-flex items-center gap-1.5 rounded-xl border border-[#313d49] bg-[#222a32] px-3 py-1.5 text-xs font-medium text-[#d3dde6] transition-colors hover:bg-[#2a343e] hover:text-white"
-              >
-                <Sparkles size={12} className="text-[#c9c4f6]" />
-                Preview Welcome Tour
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  setPreviewingFanApp(false);
-                  void navigate({ to: STUDIO_ROUTE_PATH });
-                }}
-                className="inline-flex items-center gap-1.5 rounded-xl bg-[#5ce1b8] px-3.5 py-1.5 text-xs font-semibold text-[#142026] shadow-sm transition-colors hover:bg-[#4dd4aa]"
-              >
-                <ArrowLeft size={13} />
-                Return to Admin Console
-                {pendingCount > 0 && <Rocket size={12} />}
-              </button>
-            </div>
-          </div>
-          {children}
-        </>
-      );
-    }
-    return <>{children}</>;
-  }
+  }, [slide]);
 
   const handleTouchStart = (e: React.TouchEvent) => {
     const touch = e.touches[0];
@@ -210,6 +208,7 @@ export function WelcomeGate({ children }: { children: React.ReactNode }) {
                       loading="eager"
                       fetchPriority="high"
                       decoding="async"
+                      referrerPolicy="no-referrer"
                       className="h-full w-full rounded-[1.75rem] object-cover object-center shadow-inner"
                     />
                   ) : (

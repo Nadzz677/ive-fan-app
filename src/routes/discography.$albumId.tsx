@@ -3,7 +3,7 @@ import { Pause, Play } from "lucide-react";
 import { albumTrackCount, getAlbum, hasPartialTracklist } from "@/data/albums";
 import { useCatalog } from "@/lib/catalog";
 import { formatDuration, formatReleaseDate } from "@/lib/format";
-import { usePlayer } from "@/lib/player";
+import { usePlayerControls } from "@/lib/player";
 import { ArtworkImage } from "@/components/ArtworkImage";
 import { FavoriteButton } from "@/components/FavoriteButton";
 import { BackLink } from "@/components/BackLink";
@@ -33,7 +33,7 @@ function AlbumDetail() {
   const album = getLiveAlbumById(albumId);
   if (!album) throw notFound();
   const tracks = getAlbumTracks(album.id);
-  const { playTrack, currentTrack, isPlaying, toggle } = usePlayer();
+  const { playTrack, currentTrack, isPlaying, toggle } = usePlayerControls();
   const queue = tracks.map((t) => t.id);
 
   return (

@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, startTransition } from "react";
+import { useCallback, useEffect, useRef, useState, startTransition } from "react";
 import { useNavigate, useRouter, useRouterState } from "@tanstack/react-router";
 import { Capacitor } from "@capacitor/core";
 import { Haptics, ImpactStyle } from "@capacitor/haptics";
@@ -73,16 +73,9 @@ export function BottomNav() {
 
   const activeIndex = optimisticIndex ?? routeActiveIndex;
   const effectiveIndex = hoveredIndex ?? activeIndex;
+  const initialActiveIndexRef = useRef(activeIndex);
 
-  // Keep spring target synchronized when route changes externally
-  useEffect(() => {
-    if (!isDraggingRef.current) {
-      targetPosRef.current = activeIndex;
-      kickSpringLoop();
-    }
-  }, [activeIndex]);
-
-  const applyPillTransform = (pos: number, vel: number, lens: number) => {
+  const applyPillTransform = useCallback((pos: number, vel: number, lens: number) => {
     const pillEl = pillRef.current;
     if (!pillEl) return;
 
@@ -97,9 +90,9 @@ export function BottomNav() {
     if (lensRimRef.current) {
       lensRimRef.current.style.opacity = String(Math.max(0, Math.min(1, lens)));
     }
-  };
+  }, []);
 
-  const kickSpringLoop = () => {
+  const kickSpringLoop = useCallback(() => {
     if (rafIdRef.current !== null) return;
     lastTimeRef.current = performance.now();
 
@@ -144,13 +137,22 @@ export function BottomNav() {
     };
 
     rafIdRef.current = window.requestAnimationFrame(step);
-  };
+  }, [applyPillTransform]);
+
+  // Keep spring target synchronized when route changes externally
+  useEffect(() => {
+    if (!isDraggingRef.current) {
+      targetPosRef.current = activeIndex;
+      kickSpringLoop();
+    }
+  }, [activeIndex, kickSpringLoop]);
 
   // Initialize exact resting pill position on mount & cleanup rAF on unmount
   useEffect(() => {
-    springPosRef.current = activeIndex;
-    targetPosRef.current = activeIndex;
-    applyPillTransform(activeIndex, 0, 0);
+    const startIdx = initialActiveIndexRef.current;
+    springPosRef.current = startIdx;
+    targetPosRef.current = startIdx;
+    applyPillTransform(startIdx, 0, 0);
     return () => {
       if (rafIdRef.current !== null) {
         window.cancelAnimationFrame(rafIdRef.current);
@@ -158,7 +160,7 @@ export function BottomNav() {
       }
       if (deflateTimerRef.current) clearTimeout(deflateTimerRef.current);
     };
-  }, []);
+  }, [applyPillTransform]);
 
   if (pathname.startsWith(STUDIO_ROUTE_PATH)) return null;
 

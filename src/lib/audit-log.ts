@@ -1,76 +1,51 @@
 import { useEffect, useState } from "react";
 import {
-  addDoc,
   collection,
+  doc,
   getDocs,
   limit,
   onSnapshot,
   orderBy,
   query,
   serverTimestamp,
+  setDoc,
 } from "firebase/firestore";
-import { db, isFirebaseConfigured } from "./firebase";
+import { auth, db, isFirebaseConfigured } from "./firebase";
 
-export type AuditActionType =
-  | "Admin Sign-In"
-  | "Admin Sign-Out"
-  | "Stage Album"
-  | "Delete Album"
-  | "Stage Song"
-  | "Delete Song"
-  | "Stage Member"
-  | "Stage News"
-  | "Delete News"
-  | "Stage Config"
-  | "Discard Draft"
-  | "Clear Queue"
-  | "Push Live"
-  | "Seed Catalog";
+export const AUDIT_ACTION_TYPES = [
+  "Admin Sign-In",
+  "Admin Sign-Out",
+  "Stage Album",
+  "Delete Album",
+  "Stage Song",
+  "Delete Song",
+  "Stage Member",
+  "Stage News",
+  "Delete News",
+  "Stage Config",
+  "Discard Draft",
+  "Clear Queue",
+  "Push Live",
+  "Seed Catalog",
+] as const;
 
-export interface AuditLogEntry {
+export type AuditActionType = (typeof AUDIT_ACTION_TYPES)[number];
+
+interface AuditLogEntry {
   id: string;
   timestampMs: number;
   adminEmail: string;
+  adminUid?: string;
   action: AuditActionType;
   details: string;
   status: "staged" | "live" | "discarded";
 }
 
-const AUDIT_STORAGE_KEY = "ive-dive-archive:audit-logs:v1";
+const LEGACY_AUDIT_STORAGE_KEY = "ive-dive-archive:audit-logs:v1";
 const MAX_LOCAL_LOGS = 200;
 
-let localAuditCache: AuditLogEntry[] = readLocalAuditLogs();
+let memoryAuditCache: AuditLogEntry[] = [];
 const listeners = new Set<() => void>();
-
-function readLocalAuditLogs(): AuditLogEntry[] {
-  if (typeof window === "undefined") return [];
-  try {
-    const raw = window.localStorage.getItem(AUDIT_STORAGE_KEY);
-    if (!raw) return [];
-    const parsed: unknown = JSON.parse(raw);
-    if (!Array.isArray(parsed)) return [];
-    return parsed.filter(
-      (item): item is AuditLogEntry =>
-        Boolean(item) &&
-        typeof item === "object" &&
-        typeof (item as AuditLogEntry).id === "string" &&
-        typeof (item as AuditLogEntry).timestampMs === "number" &&
-        typeof (item as AuditLogEntry).action === "string" &&
-        typeof (item as AuditLogEntry).details === "string",
-    );
-  } catch {
-    return [];
-  }
-}
-
-function writeLocalAuditLogs(logs: AuditLogEntry[]) {
-  if (typeof window === "undefined") return;
-  try {
-    window.localStorage.setItem(AUDIT_STORAGE_KEY, JSON.stringify(logs.slice(0, MAX_LOCAL_LOGS)));
-  } catch {
-    /* ignore storage quota errors */
-  }
-}
 
 function emitAuditChange() {
   for (const listener of listeners) {
@@ -78,24 +53,41 @@ function emitAuditChange() {
   }
 }
 
-function mergeAuditLogs(remote: AuditLogEntry[], local: AuditLogEntry[]): AuditLogEntry[] {
-  const byKey = new Map<string, AuditLogEntry>();
-  for (const entry of remote) {
-    byKey.set(entry.id, entry);
+function sanitizeAuditText(raw: string, maxLen: number): string {
+  let cleaned = "";
+  for (let i = 0; i < raw.length; i++) {
+    const code = raw.charCodeAt(i);
+    cleaned += code <= 0x1f || code === 0x7f ? " " : raw[i];
   }
-  for (const entry of local) {
-    // Keep local entries not yet confirmed in remote snapshot
-    const duplicate = remote.some(
-      (r) =>
-        r.action === entry.action &&
-        r.details === entry.details &&
-        Math.abs(r.timestampMs - entry.timestampMs) < 5000,
-    );
-    if (!duplicate && !byKey.has(entry.id)) {
-      byKey.set(entry.id, entry);
+  return cleaned.trim().slice(0, maxLen);
+}
+
+/**
+ * Clears in-memory audit cache and purges any legacy localStorage audit logs on sign-out.
+ */
+export function clearLocalAuditLogs() {
+  memoryAuditCache = [];
+  if (typeof window !== "undefined") {
+    try {
+      window.localStorage.removeItem(LEGACY_AUDIT_STORAGE_KEY);
+    } catch {
+      /* ignore */
     }
   }
-  return Array.from(byKey.values())
+  emitAuditChange();
+}
+
+function mergeAuditLogs(remote: AuditLogEntry[], local: AuditLogEntry[]): AuditLogEntry[] {
+  const byId = new Map<string, AuditLogEntry>();
+  for (const entry of remote) {
+    byId.set(entry.id, entry);
+  }
+  for (const entry of local) {
+    if (!byId.has(entry.id)) {
+      byId.set(entry.id, entry);
+    }
+  }
+  return Array.from(byId.values())
     .sort((a, b) => b.timestampMs - a.timestampMs)
     .slice(0, MAX_LOCAL_LOGS);
 }
@@ -111,43 +103,63 @@ export async function recordAuditLog({
   details: string;
   status: "staged" | "live" | "discarded";
 }): Promise<void> {
-  const safeEmail = adminEmail?.trim() || "admin@ivedivearchive.com";
+  const currentUser = auth?.currentUser;
+  const safeEmail = sanitizeAuditText(currentUser?.email ?? adminEmail ?? "", 200) || "unknown";
+  const safeDetails = sanitizeAuditText(details, 600) || action;
+  const adminUid = currentUser?.uid ?? "";
   const timestampMs = Date.now();
+
+  const docRef = isFirebaseConfigured && db ? doc(collection(db, "auditLogs")) : null;
+  const entryId = docRef?.id ?? `local-${timestampMs}-${Math.random().toString(36).slice(2, 7)}`;
+
   const entry: AuditLogEntry = {
-    id: `local-${timestampMs}-${Math.random().toString(36).slice(2, 7)}`,
+    id: entryId,
     timestampMs,
     adminEmail: safeEmail,
+    ...(adminUid ? { adminUid } : {}),
     action,
-    details,
+    details: safeDetails,
     status,
   };
 
-  localAuditCache = [entry, ...localAuditCache].slice(0, MAX_LOCAL_LOGS);
-  writeLocalAuditLogs(localAuditCache);
+  memoryAuditCache = [entry, ...memoryAuditCache.filter((e) => e.id !== entryId)].slice(
+    0,
+    MAX_LOCAL_LOGS,
+  );
   emitAuditChange();
 
-  if (isFirebaseConfigured && db) {
+  if (docRef && adminUid) {
     try {
-      await addDoc(collection(db, "auditLogs"), {
+      await setDoc(docRef, {
         timestampMs,
         adminEmail: safeEmail,
+        adminUid,
         action,
-        details,
+        details: safeDetails,
         status,
         createdAt: serverTimestamp(),
       });
-    } catch {
-      /* keep local audit entry even if offline */
+    } catch (err) {
+      console.warn("[AuditLog] Failed to persist audit entry:", err);
     }
   }
 }
 
 function parseAuditDoc(id: string, data: Record<string, unknown>): AuditLogEntry {
   const rawStatus = data["status"];
+  const createdAt = data["createdAt"] as { toMillis?: () => number } | undefined;
+  const timestampMs =
+    typeof data["timestampMs"] === "number"
+      ? data["timestampMs"]
+      : typeof createdAt?.toMillis === "function"
+        ? createdAt.toMillis()
+        : Date.now();
+
   return {
     id,
-    timestampMs: typeof data["timestampMs"] === "number" ? data["timestampMs"] : Date.now(),
-    adminEmail: typeof data["adminEmail"] === "string" ? data["adminEmail"] : "admin",
+    timestampMs,
+    adminEmail: typeof data["adminEmail"] === "string" ? data["adminEmail"] : "unknown",
+    ...(typeof data["adminUid"] === "string" ? { adminUid: data["adminUid"] } : {}),
     action: (typeof data["action"] === "string"
       ? data["action"]
       : "Stage Config") as AuditActionType,
@@ -160,21 +172,20 @@ function parseAuditDoc(id: string, data: Record<string, unknown>): AuditLogEntry
 }
 
 export async function refreshAuditLogs(): Promise<AuditLogEntry[]> {
-  if (!isFirebaseConfigured || !db) return localAuditCache;
-  const q = query(collection(db, "auditLogs"), orderBy("timestampMs", "desc"), limit(150));
+  if (!isFirebaseConfigured || !db) return memoryAuditCache;
+  const q = query(collection(db, "auditLogs"), orderBy("createdAt", "desc"), limit(150));
   const snap = await getDocs(q);
   const remote: AuditLogEntry[] = snap.docs.map((d) => parseAuditDoc(d.id, d.data()));
-  localAuditCache = mergeAuditLogs(remote, localAuditCache);
-  writeLocalAuditLogs(localAuditCache);
+  memoryAuditCache = mergeAuditLogs(remote, memoryAuditCache);
   emitAuditChange();
-  return localAuditCache;
+  return memoryAuditCache;
 }
 
 export function useAuditLogs(enabled: boolean) {
-  const [logs, setLogs] = useState<AuditLogEntry[]>(localAuditCache);
+  const [logs, setLogs] = useState<AuditLogEntry[]>(memoryAuditCache);
 
   useEffect(() => {
-    const sync = () => setLogs([...localAuditCache]);
+    const sync = () => setLogs([...memoryAuditCache]);
     listeners.add(sync);
     return () => {
       listeners.delete(sync);
@@ -183,17 +194,24 @@ export function useAuditLogs(enabled: boolean) {
 
   useEffect(() => {
     if (!enabled || !isFirebaseConfigured || !db) return;
-    const q = query(collection(db, "auditLogs"), orderBy("timestampMs", "desc"), limit(150));
+    // Purge any legacy localStorage copy of admin logs
+    if (typeof window !== "undefined") {
+      try {
+        window.localStorage.removeItem(LEGACY_AUDIT_STORAGE_KEY);
+      } catch {
+        /* ignore */
+      }
+    }
+    const q = query(collection(db, "auditLogs"), orderBy("createdAt", "desc"), limit(150));
     const unsubscribe = onSnapshot(
       q,
       (snap) => {
         const remote: AuditLogEntry[] = snap.docs.map((d) => parseAuditDoc(d.id, d.data()));
-        localAuditCache = mergeAuditLogs(remote, localAuditCache);
-        writeLocalAuditLogs(localAuditCache);
+        memoryAuditCache = mergeAuditLogs(remote, memoryAuditCache);
         emitAuditChange();
       },
-      () => {
-        /* ignore transient listener errors */
+      (err) => {
+        console.warn("[AuditLog] Snapshot error:", err);
       },
     );
     return () => unsubscribe();

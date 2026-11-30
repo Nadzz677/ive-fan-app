@@ -1,9 +1,9 @@
-import { useEffect, useRef, useState } from "react";
+import { memo, useLayoutEffect, useRef, useState } from "react";
 import { Disc3, Music, Sparkles, User } from "lucide-react";
 import { sanitizeHttpsUrl } from "@/lib/url-security";
 import { cn } from "@/lib/utils";
 
-export interface ArtworkImageProps {
+interface ArtworkImageProps {
   src?: string | null;
   alt: string;
   kind?: "album" | "member" | "song" | "news";
@@ -17,7 +17,19 @@ export interface ArtworkImageProps {
   showEmptyLabel?: boolean;
 }
 
-export function ArtworkImage({
+const MAX_LOADED_URL_CACHE = 250;
+const loadedImageUrls = new Set<string>();
+
+function markImageUrlLoaded(url: string) {
+  if (loadedImageUrls.has(url)) return;
+  if (loadedImageUrls.size >= MAX_LOADED_URL_CACHE) {
+    const oldest = loadedImageUrls.values().next().value;
+    if (oldest) loadedImageUrls.delete(oldest);
+  }
+  loadedImageUrls.add(url);
+}
+
+export const ArtworkImage = memo(function ArtworkImage({
   src,
   alt,
   kind = "album",
@@ -30,16 +42,25 @@ export function ArtworkImage({
   fallbackIconSize,
   showEmptyLabel = false,
 }: ArtworkImageProps) {
-  const [hasError, setHasError] = useState(false);
-  const [isLoaded, setIsLoaded] = useState(false);
-  const imgRef = useRef<HTMLImageElement>(null);
   const safeSrc = sanitizeHttpsUrl(src, { allowRelative: true });
+  const [hasError, setHasError] = useState(false);
+  const [isLoaded, setIsLoaded] = useState(() => Boolean(safeSrc && loadedImageUrls.has(safeSrc)));
+  const imgRef = useRef<HTMLImageElement>(null);
 
   // Reset error & loaded states if URL changes, and skip shimmer immediately if cached
-  useEffect(() => {
+  useLayoutEffect(() => {
     setHasError(false);
+    if (safeSrc && loadedImageUrls.has(safeSrc)) {
+      setIsLoaded(true);
+      return;
+    }
     const el = imgRef.current;
-    setIsLoaded(Boolean(el && el.complete && el.naturalWidth > 0));
+    if (el && el.complete && el.naturalWidth > 0) {
+      if (safeSrc) markImageUrlLoaded(safeSrc);
+      setIsLoaded(true);
+    } else {
+      setIsLoaded(false);
+    }
   }, [safeSrc]);
 
   const hasValidImage = Boolean(safeSrc && !hasError);
@@ -63,7 +84,10 @@ export function ArtworkImage({
           fetchPriority={fetchPriority}
           decoding="async"
           referrerPolicy="no-referrer"
-          onLoad={() => setIsLoaded(true)}
+          onLoad={() => {
+            markImageUrlLoaded(safeSrc);
+            setIsLoaded(true);
+          }}
           onError={() => setHasError(true)}
           className={cn(
             "h-full w-full object-cover transition-opacity duration-300",
@@ -103,4 +127,4 @@ export function ArtworkImage({
       )}
     </div>
   );
-}
+});

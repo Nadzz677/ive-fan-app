@@ -73,12 +73,3 @@ export const newsItems: NewsItem[] = [
     tag: "Archive",
   },
 ];
-
-export const getNewsItem = (id: string) => {
-  const item = newsItems.find((n) => n.id === id);
-  if (!item) return undefined;
-  return {
-    ...item,
-    image: getNewsImage(item.id),
-  };
-};

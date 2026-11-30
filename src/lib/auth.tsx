@@ -14,7 +14,7 @@ import {
   signOut,
 } from "firebase/auth";
 import { auth, isFirebaseConfigured } from "./firebase";
-import { recordAuditLog } from "./audit-log";
+import { clearAllStagedChanges } from "./catalog";
 import { setActiveUserUid } from "./firestore-user";
 
 const FALLBACK_ADMIN_UID =
@@ -28,7 +28,6 @@ const LOCKOUT_DURATION_MS = 30_000;
 interface AuthContextValue {
   uid: string | null;
   email: string | null;
-  isAnonymous: boolean;
   isAdmin: boolean;
   loading: boolean;
   isCloudEnabled: boolean;
@@ -66,7 +65,6 @@ function writeOnboardingFlag(value: boolean) {
 export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [uid, setUid] = useState<string | null>(null);
   const [email, setEmail] = useState<string | null>(null);
-  const [isAnonymous, setIsAnonymous] = useState(true);
   const [isAdminState, setIsAdminState] = useState(false);
   const [loading, setLoading] = useState(isFirebaseConfigured);
   const [hasCompletedOnboarding, setHasCompletedOnboarding] = useState<boolean>(readOnboardingFlag);
@@ -75,6 +73,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   const failedAttemptsRef = useRef(0);
   const lockoutUntilRef = useRef(0);
+  const authGenRef = useRef(0);
 
   useEffect(() => {
     const firebaseAuth = auth;
@@ -85,13 +84,15 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       return;
     }
 
+    let mounted = true;
+
     const unsubscribe = onAuthStateChanged(
       firebaseAuth,
       (user) => {
+        const gen = ++authGenRef.current;
         if (user) {
           setUid(user.uid);
           setEmail(user.email);
-          setIsAnonymous(user.isAnonymous);
           setActiveUserUid(user.uid);
           setError(null);
 
@@ -105,25 +106,40 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
             void user
               .getIdTokenResult()
               .then((tokenResult) => {
-                setIsAdminState(tokenResult.claims["admin"] === true);
+                if (!mounted || authGenRef.current !== gen) return;
+                const hasClaim = tokenResult.claims["admin"] === true;
+                setIsAdminState(hasClaim);
+                if (!hasClaim) {
+                  void signOut(firebaseAuth).catch(() => {});
+                }
               })
               .catch(() => {
+                if (!mounted || authGenRef.current !== gen) return;
                 setIsAdminState(false);
               })
               .finally(() => {
+                if (!mounted || authGenRef.current !== gen) return;
                 setLoading(false);
               });
           }
         } else {
+          setUid(null);
+          setEmail(null);
+          setActiveUserUid(null);
           setIsAdminState(false);
           // Silently start an anonymous guest session so the fan app works with zero sign-in friction
           signInAnonymously(firebaseAuth).catch(() => {
+            if (!mounted || authGenRef.current !== gen) return;
             setError("Unable to initialize cloud session.");
             setLoading(false);
           });
         }
       },
       () => {
+        if (!mounted) return;
+        setUid(null);
+        setEmail(null);
+        setActiveUserUid(null);
         setIsAdminState(false);
         setError("Authentication state check failed.");
         setLoading(false);
@@ -131,6 +147,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     );
 
     return () => {
+      mounted = false;
       unsubscribe();
     };
   }, []);
@@ -162,11 +179,12 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       throw new Error(GENERIC_AUTH_ERROR);
     }
 
+    let timeoutId: number | null = null;
     try {
       const cred = await Promise.race([
         signInWithEmailAndPassword(firebaseAuth, normalizedEmail, password),
         new Promise<never>((_, reject) => {
-          window.setTimeout(
+          timeoutId = window.setTimeout(
             () =>
               reject(
                 new Error(
@@ -179,7 +197,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       ]);
       let authorized = cred.user.uid === FALLBACK_ADMIN_UID;
       if (!authorized) {
-        const tokenResult = await cred.user.getIdTokenResult().catch(() => null);
+        const tokenResult = await cred.user.getIdTokenResult(true).catch(() => null);
         authorized = tokenResult?.claims["admin"] === true;
       }
 
@@ -196,6 +214,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       failedAttemptsRef.current = 0;
       lockoutUntilRef.current = 0;
       const signedInEmail = cred.user.email ?? normalizedEmail;
+      const { recordAuditLog } = await import("./audit-log");
       void recordAuditLog({
         adminEmail: signedInEmail,
         action: "Admin Sign-In",
@@ -220,6 +239,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         failedAttemptsRef.current = 0;
       }
       throw new Error(GENERIC_AUTH_ERROR);
+    } finally {
+      if (timeoutId !== null) {
+        window.clearTimeout(timeoutId);
+      }
     }
   }, []);
 
@@ -227,14 +250,26 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     const firebaseAuth = auth;
     if (!firebaseAuth) return;
     const currentEmail = firebaseAuth.currentUser?.email ?? email;
-    if (currentEmail) {
-      await recordAuditLog({
-        adminEmail: currentEmail,
-        action: "Admin Sign-Out",
-        details: `Signed out of Studio Console (${currentEmail})`,
-        status: "live",
-      });
+    try {
+      const { recordAuditLog, clearLocalAuditLogs } = await import("./audit-log");
+      if (currentEmail) {
+        await Promise.race([
+          recordAuditLog({
+            adminEmail: currentEmail,
+            action: "Admin Sign-Out",
+            details: `Signed out of Studio Console (${currentEmail})`,
+            status: "live",
+          }),
+          new Promise<void>((resolve) => {
+            window.setTimeout(resolve, 2500);
+          }),
+        ]);
+      }
+      clearLocalAuditLogs();
+    } catch {
+      /* never block sign-out on audit log errors */
     }
+    clearAllStagedChanges();
     setPreviewingFanApp(false);
     setIsAdminState(false);
     await signOut(firebaseAuth);
@@ -244,7 +279,6 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     () => ({
       uid,
       email,
-      isAnonymous,
       isAdmin: isAdminState,
       loading,
       isCloudEnabled: isFirebaseConfigured && Boolean(uid),
@@ -260,7 +294,6 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     [
       uid,
       email,
-      isAnonymous,
       isAdminState,
       loading,
       hasCompletedOnboarding,

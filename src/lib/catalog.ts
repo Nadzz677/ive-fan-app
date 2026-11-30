@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
 import { useQuery, useQueryClient, type QueryClient } from "@tanstack/react-query";
 import {
   collection,
@@ -275,8 +275,22 @@ export function stageAlbumDelete(albumId: string) {
   emitStageChange();
 }
 
-export function stageTrackSave(track: Track, parentAlbum?: Album) {
+export function stageTrackSave(track: Track, parentAlbum?: Album, previousAlbumId?: string) {
   const nextAlbums = { ...stagedState.upsertedAlbums };
+
+  // If moving an existing track to a different album, remove its ID from the old album
+  if (previousAlbumId && previousAlbumId !== track.albumId) {
+    const oldAlbum = nextAlbums[previousAlbumId] ?? getLiveAlbum(previousAlbumId);
+    if (oldAlbum) {
+      const remainingIds = (oldAlbum.trackIds ?? []).filter((id) => id !== track.id);
+      nextAlbums[oldAlbum.id] = {
+        ...oldAlbum,
+        trackIds: remainingIds,
+        trackCount: remainingIds.length,
+      };
+    }
+  }
+
   const baseAlbum = nextAlbums[track.albumId] ?? parentAlbum ?? getLiveAlbum(track.albumId);
   if (baseAlbum) {
     const currentIds = Array.isArray(baseAlbum.trackIds) ? baseAlbum.trackIds : [];
@@ -455,73 +469,78 @@ export function clearAllStagedChanges() {
   emitStageChange();
 }
 
+const MAX_BATCH_OPS = 450;
+
 /**
- * Commits all staged changes to Firestore in an atomic batch.
+ * Commits all staged changes to Firestore in chunked atomic batches (<= 450 ops per batch).
  */
 export async function pushStagedChangesToFirestore(): Promise<number> {
   if (!db) throw new Error("Firebase is not configured.");
+  const firestoreDb = db;
 
-  const batch = writeBatch(db);
-  let count = 0;
+  const ops: Array<(batch: ReturnType<typeof writeBatch>) => void> = [];
 
   for (const album of Object.values(stagedState.upsertedAlbums)) {
-    batch.set(doc(db, "albums", album.id), stripUndefined(album), { merge: true });
-    count++;
+    ops.push((b) =>
+      b.set(doc(firestoreDb, "albums", album.id), stripUndefined(album), { merge: true }),
+    );
   }
   for (const albumId of stagedState.deletedAlbumIds) {
-    batch.delete(doc(db, "albums", albumId));
-    count++;
+    ops.push((b) => b.delete(doc(firestoreDb, "albums", albumId)));
   }
   for (const track of Object.values(stagedState.upsertedTracks)) {
     const payload = stripUndefined(track);
-    if (!track.audioUrl?.trim()) {
-      payload["audioUrl"] = deleteField();
-    }
-    if (!track.youtubeUrl?.trim()) {
-      payload["youtubeUrl"] = deleteField();
-    }
-    if (!track.mvYoutubeUrl?.trim()) {
-      payload["mvYoutubeUrl"] = deleteField();
+    if (!track.audioUrl?.trim()) payload["audioUrl"] = deleteField();
+    if (!track.youtubeUrl?.trim()) payload["youtubeUrl"] = deleteField();
+    if (!track.mvYoutubeUrl?.trim()) payload["mvYoutubeUrl"] = deleteField();
+    if (!track.isSolo) {
+      payload["isSolo"] = deleteField();
+      payload["member"] = deleteField();
     }
     const hasKr = Boolean(track.lyricsKorean?.trim());
     const hasRom = Boolean(track.lyricsRomanized?.trim());
     payload["lyricsAvailable"] = hasKr || hasRom;
-    if (!hasKr) {
-      payload["lyricsKorean"] = deleteField();
-    }
-    if (!hasRom) {
-      payload["lyricsRomanized"] = deleteField();
-    }
-    batch.set(doc(db, "tracks", track.id), payload, { merge: true });
-    count++;
+    if (!hasKr) payload["lyricsKorean"] = deleteField();
+    if (!hasRom) payload["lyricsRomanized"] = deleteField();
+    ops.push((b) => b.set(doc(firestoreDb, "tracks", track.id), payload, { merge: true }));
   }
   for (const trackId of stagedState.deletedTrackIds) {
-    batch.delete(doc(db, "tracks", trackId));
-    count++;
+    ops.push((b) => b.delete(doc(firestoreDb, "tracks", trackId)));
   }
   for (const member of Object.values(stagedState.upsertedMembers)) {
-    batch.set(doc(db, "members", member.id), stripUndefined(member), { merge: true });
-    count++;
+    const payload = stripUndefined(member);
+    if (!member.fullName?.trim()) payload["fullName"] = deleteField();
+    if (!member.birthday?.trim()) payload["birthday"] = deleteField();
+    if (!member.nationality?.trim()) payload["nationality"] = deleteField();
+    if (!member.journey?.trim()) payload["journey"] = deleteField();
+    if (!member.facts || member.facts.length === 0) payload["facts"] = deleteField();
+    ops.push((b) => b.set(doc(firestoreDb, "members", member.id), payload, { merge: true }));
   }
   for (const item of Object.values(stagedState.upsertedNews)) {
-    batch.set(doc(db, "news", item.id), stripUndefined(item), { merge: true });
-    count++;
+    const payload = stripUndefined(item);
+    if (!item.image?.trim()) payload["image"] = deleteField();
+    if (!item.albumId?.trim()) payload["albumId"] = deleteField();
+    if (!item.details || item.details.length === 0) payload["details"] = deleteField();
+    ops.push((b) => b.set(doc(firestoreDb, "news", item.id), payload, { merge: true }));
   }
   for (const newsId of stagedState.deletedNewsIds) {
-    batch.delete(doc(db, "news", newsId));
-    count++;
+    ops.push((b) => b.delete(doc(firestoreDb, "news", newsId)));
   }
   if (stagedState.config) {
-    batch.set(doc(db, "config", "app"), stripUndefined(stagedState.config), { merge: true });
-    count++;
+    const cfg = stripUndefined(stagedState.config);
+    ops.push((b) => b.set(doc(firestoreDb, "config", "app"), cfg, { merge: true }));
   }
 
-  if (count > 0) {
+  for (let i = 0; i < ops.length; i += MAX_BATCH_OPS) {
+    const batch = writeBatch(firestoreDb);
+    for (const applyOp of ops.slice(i, i + MAX_BATCH_OPS)) {
+      applyOp(batch);
+    }
     await batch.commit();
   }
 
   clearAllStagedChanges();
-  return count;
+  return ops.length;
 }
 
 // ==========================================
@@ -894,6 +913,8 @@ export function useAlbums() {
     queryKey: ["catalog", "albums"],
     queryFn: fetchAlbumsFromFirestore,
     initialData: () => liveAlbumsCache,
+    initialDataUpdatedAt: () => Date.now(),
+    refetchOnMount: false,
     enabled: isFirebaseConfigured && typeof window !== "undefined",
     staleTime: CATALOG_STALE_TIME,
   });
@@ -920,7 +941,7 @@ export function useAlbums() {
   return { ...query, data: merged };
 }
 
-export function useTracks() {
+function useTracks() {
   const queryClient = useQueryClient();
   useEffect(() => {
     ensureRealtimeCatalogSync(queryClient);
@@ -930,6 +951,8 @@ export function useTracks() {
     queryKey: ["catalog", "tracks"],
     queryFn: fetchTracksFromFirestore,
     initialData: () => liveTracksCache,
+    initialDataUpdatedAt: () => Date.now(),
+    refetchOnMount: false,
     enabled: isFirebaseConfigured && typeof window !== "undefined",
     staleTime: CATALOG_STALE_TIME,
   });
@@ -965,7 +988,7 @@ export function useTracks() {
   return { ...query, data: merged };
 }
 
-export function useMembers() {
+function useMembers() {
   const queryClient = useQueryClient();
   useEffect(() => {
     ensureRealtimeCatalogSync(queryClient);
@@ -975,6 +998,8 @@ export function useMembers() {
     queryKey: ["catalog", "members"],
     queryFn: fetchMembersFromFirestore,
     initialData: () => liveMembersCache,
+    initialDataUpdatedAt: () => Date.now(),
+    refetchOnMount: false,
     enabled: isFirebaseConfigured && typeof window !== "undefined",
     staleTime: CATALOG_STALE_TIME,
   });
@@ -1004,6 +1029,8 @@ export function useNews() {
     queryKey: ["catalog", "news"],
     queryFn: fetchNewsFromFirestore,
     initialData: () => liveNewsCache,
+    initialDataUpdatedAt: () => Date.now(),
+    refetchOnMount: false,
     enabled: isFirebaseConfigured && typeof window !== "undefined",
     staleTime: CATALOG_STALE_TIME,
   });
@@ -1031,7 +1058,7 @@ export function useNews() {
   return { ...query, data: merged };
 }
 
-export function useAppConfig() {
+function useAppConfig() {
   const queryClient = useQueryClient();
   useEffect(() => {
     ensureRealtimeCatalogSync(queryClient);
@@ -1041,6 +1068,8 @@ export function useAppConfig() {
     queryKey: ["catalog", "config"],
     queryFn: fetchAppConfigFromFirestore,
     initialData: () => liveConfigCache,
+    initialDataUpdatedAt: () => Date.now(),
+    refetchOnMount: false,
     enabled: isFirebaseConfigured && typeof window !== "undefined",
     staleTime: CATALOG_STALE_TIME,
   });
@@ -1052,58 +1081,91 @@ export function useAppConfig() {
   };
 }
 
+export interface CatalogContextValue {
+  albums: Album[];
+  tracks: Track[];
+  members: Member[];
+  news: NewsItem[];
+  config: AppConfig;
+  getAlbum: (id?: string) => Album | undefined;
+  getTrack: (id?: string) => Track | undefined;
+  getMember: (id?: string) => Member | undefined;
+  getAlbumTracks: (albumId: string) => Track[];
+  getTrackArtwork: (track?: Track | { id?: string; albumId?: string } | null) => string;
+}
+
+export const CatalogContext = createContext<CatalogContextValue | null>(null);
+
 /**
- * Unified live catalog hook backed by Firestore + 0ms LocalStorage Snapshot + Staged Admin Drafts.
+ * Internal hook used once at the root `CatalogProvider` to compute memoized O(1) lookup maps.
  */
-export function useCatalog() {
+export function useCatalogValue(): CatalogContextValue {
   const { data: albums } = useAlbums();
   const { data: tracks } = useTracks();
   const { data: members } = useMembers();
   const { data: news } = useNews();
   const { data: config } = useAppConfig();
 
+  const albumsById = useMemo(() => {
+    const map = new Map<string, Album>();
+    for (const a of albums) {
+      map.set(a.id, {
+        ...a,
+        cover: a.cover?.trim() || getAlbumArtwork(a.id),
+      });
+    }
+    return map;
+  }, [albums]);
+
+  const tracksById = useMemo(() => {
+    const map = new Map<string, Track>();
+    for (const t of tracks) map.set(t.id, t);
+    return map;
+  }, [tracks]);
+
+  const membersById = useMemo(() => {
+    const map = new Map<string, Member>();
+    for (const m of members) map.set(m.id, m);
+    return map;
+  }, [members]);
+
   const getAlbum = useCallback(
-    (id?: string): Album | undefined => {
-      if (!id) return undefined;
-      const found = albums.find((a) => a.id === id);
-      if (!found) return undefined;
-      return {
-        ...found,
-        cover: found.cover?.trim() || getAlbumArtwork(found.id),
-      };
-    },
-    [albums],
+    (id?: string): Album | undefined => (id ? albumsById.get(id) : undefined),
+    [albumsById],
   );
 
   const getTrack = useCallback(
-    (id?: string): Track | undefined => {
-      if (!id) return undefined;
-      return tracks.find((t) => t.id === id);
-    },
-    [tracks],
+    (id?: string): Track | undefined => (id ? tracksById.get(id) : undefined),
+    [tracksById],
   );
 
   const getMember = useCallback(
-    (id?: string): Member | undefined => {
-      if (!id) return undefined;
-      return members.find((m) => m.id === id);
-    },
-    [members],
+    (id?: string): Member | undefined => (id ? membersById.get(id) : undefined),
+    [membersById],
   );
 
   const getAlbumTracks = useCallback(
     (albumId: string): Track[] => {
-      const album = getAlbum(albumId);
+      const album = albumsById.get(albumId);
       if (!album) return [];
-      const ordered = album.trackIds
-        .map((tid) => tracks.find((t) => t.id === tid))
-        .filter((t): t is Track => Boolean(t));
-      const extras = tracks.filter(
-        (t) => t.albumId === albumId && !ordered.some((o) => o.id === t.id),
-      );
-      return [...ordered, ...extras];
+      const seen = new Set<string>();
+      const ordered: Track[] = [];
+      for (const tid of album.trackIds) {
+        const found = tracksById.get(tid);
+        if (found && !seen.has(found.id)) {
+          seen.add(found.id);
+          ordered.push(found);
+        }
+      }
+      for (const t of tracks) {
+        if (t.albumId === albumId && !seen.has(t.id)) {
+          seen.add(t.id);
+          ordered.push(t);
+        }
+      }
+      return ordered;
     },
-    [getAlbum, tracks],
+    [albumsById, tracksById, tracks],
   );
 
   const getTrackArtwork = useCallback(
@@ -1112,12 +1174,12 @@ export function useCatalog() {
       const explicitSongOverride = track.id ? songImageOverrides[track.id]?.trim() : undefined;
       if (explicitSongOverride) return explicitSongOverride;
       if (track.albumId) {
-        const liveCover = getAlbum(track.albumId)?.cover?.trim();
+        const liveCover = albumsById.get(track.albumId)?.cover?.trim();
         if (liveCover) return liveCover;
       }
       return getSongArtwork(track);
     },
-    [getAlbum],
+    [albumsById],
   );
 
   return useMemo(
@@ -1146,6 +1208,17 @@ export function useCatalog() {
       getTrackArtwork,
     ],
   );
+}
+
+/**
+ * Unified live catalog hook backed by the root `CatalogProvider` (O(1) lookups, zero duplicate observers).
+ */
+export function useCatalog(): CatalogContextValue {
+  const ctx = useContext(CatalogContext);
+  if (!ctx) {
+    throw new Error("useCatalog must be used inside CatalogProvider");
+  }
+  return ctx;
 }
 
 export interface SeedResult {

@@ -55,6 +55,20 @@ function writeStorage(next: FavoritesState) {
   }
 }
 
+function listsEqual(a: string[], b: string[]): boolean {
+  if (a.length !== b.length) return false;
+  for (let i = 0; i < a.length; i++) {
+    if (a[i] !== b[i]) return false;
+  }
+  return true;
+}
+
+function favoritesEqual(a: FavoritesState, b: FavoritesState): boolean {
+  return (
+    listsEqual(a.song, b.song) && listsEqual(a.album, b.album) && listsEqual(a.member, b.member)
+  );
+}
+
 export function FavoritesProvider({ children }: { children: React.ReactNode }) {
   const { uid } = useAuth();
   const [favorites, setFavorites] = useState<FavoritesState>(readStorage);
@@ -65,8 +79,11 @@ export function FavoritesProvider({ children }: { children: React.ReactNode }) {
     return subscribeUserDoc(uid, (data) => {
       if (!data.favorites) return;
       const remote = sanitizeFavoritesState(data.favorites);
-      setFavorites(remote);
-      writeStorage(remote);
+      setFavorites((prev) => {
+        if (favoritesEqual(prev, remote)) return prev;
+        writeStorage(remote);
+        return remote;
+      });
     });
   }, [uid]);
 

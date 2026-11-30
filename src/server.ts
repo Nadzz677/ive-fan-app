@@ -15,12 +15,13 @@ const CONTENT_SECURITY_POLICY = [
   "object-src 'none'",
   "frame-ancestors 'none'",
   "form-action 'self'",
-  "script-src 'self' https://www.youtube.com https://s.ytimg.com https://apis.google.com",
+  "upgrade-insecure-requests",
+  "script-src 'self' https://www.youtube.com https://s.ytimg.com",
   "style-src 'self' https://fonts.googleapis.com",
   "font-src 'self' https://fonts.gstatic.com data:",
   "img-src 'self' https: data: blob:",
   "media-src 'self' https: blob:",
-  "frame-src https://www.youtube.com https://www.youtube-nocookie.com https://*.firebaseapp.com",
+  "frame-src https://www.youtube.com https://www.youtube-nocookie.com https://ive-dive-archive.firebaseapp.com",
   "connect-src 'self' https: wss://*.firebaseio.com",
 ].join("; ");
 

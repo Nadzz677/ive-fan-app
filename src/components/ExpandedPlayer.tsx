@@ -19,7 +19,8 @@ import {
 import { trackDuration } from "@/data/albums";
 import { useCatalog } from "@/lib/catalog";
 import { formatDuration } from "@/lib/format";
-import { extractYouTubeId, usePlayer } from "@/lib/player";
+import { extractYouTubeId } from "@/lib/media-urls";
+import { usePlayerControls, usePlayerProgress } from "@/lib/player";
 import { cn } from "@/lib/utils";
 import { ArtworkImage } from "./ArtworkImage";
 import { FavoriteButton } from "./FavoriteButton";
@@ -27,12 +28,37 @@ import { CurvedProgress } from "./CurvedProgress";
 
 const DISMISS_THRESHOLD = 110;
 
+function ExpandedProgressScrubber({
+  fallbackDuration,
+  onSeek,
+  compact = false,
+}: {
+  fallbackDuration: number;
+  onSeek: (sec: number) => void;
+  compact?: boolean;
+}) {
+  const { progress, effectiveDuration } = usePlayerProgress();
+  const total = effectiveDuration || fallbackDuration;
+  return (
+    <>
+      <CurvedProgress progress={progress} total={total} onSeek={onSeek} variant="expanded" />
+      <div
+        className={cn(
+          "flex justify-between text-[11px] font-medium tabular-nums",
+          compact ? "mt-1 text-foreground/75" : "mt-1.5 text-muted-foreground",
+        )}
+      >
+        <span>{formatDuration(progress)}</span>
+        <span>{formatDuration(total)}</span>
+      </div>
+    </>
+  );
+}
+
 export function ExpandedPlayer() {
   const {
     currentTrack,
     isPlaying,
-    progress,
-    effectiveDuration,
     shuffle,
     repeat,
     expanded,
@@ -44,7 +70,7 @@ export function ExpandedPlayer() {
     cycleRepeat,
     stopListening,
     setExpanded,
-  } = usePlayer();
+  } = usePlayerControls();
 
   const [drag, setDrag] = useState(0);
   const [lyricLang, setLyricLang] = useState<"original" | "romanized">("original");
@@ -54,6 +80,15 @@ export function ExpandedPlayer() {
   const [closingShield, setClosingShield] = useState(false);
   const startY = useRef<number | null>(null);
   const lastCloseAtRef = useRef<number>(0);
+  const closingShieldTimerRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (closingShieldTimerRef.current !== null) {
+        window.clearTimeout(closingShieldTimerRef.current);
+      }
+    };
+  }, []);
 
   useEffect(() => {
     if (!expanded) {
@@ -97,15 +132,17 @@ export function ExpandedPlayer() {
     return activeLyrics.split(/\r?\n/);
   }, [activeLyrics]);
 
-  const previewLines = useMemo(() => {
-    return lyricLines.filter((line) => line.trim().length > 0).slice(0, 6);
-  }, [lyricLines]);
+  const nonEmptyLyricLines = useMemo(
+    () => lyricLines.filter((line) => line.trim().length > 0),
+    [lyricLines],
+  );
+  const previewLines = useMemo(() => nonEmptyLyricLines.slice(0, 6), [nonEmptyLyricLines]);
 
   if (!currentTrack) return null;
 
   const album = getAlbum(currentTrack.albumId);
   const mvYoutubeId = extractYouTubeId(currentTrack.mvYoutubeUrl);
-  const total = effectiveDuration || trackDuration(currentTrack);
+  const fallbackDuration = trackDuration(currentTrack);
   const originalScriptLabel =
     currentTrack.language === "Japanese"
       ? "Original (JP)"
@@ -119,7 +156,13 @@ export function ExpandedPlayer() {
     setDrag(0);
     setLyricsFullscreen(false);
     setExpanded(false);
-    window.setTimeout(() => setClosingShield(false), 300);
+    if (closingShieldTimerRef.current !== null) {
+      window.clearTimeout(closingShieldTimerRef.current);
+    }
+    closingShieldTimerRef.current = window.setTimeout(() => {
+      closingShieldTimerRef.current = null;
+      setClosingShield(false);
+    }, 300);
   };
 
   const onPointerDown = (e: React.PointerEvent) => {
@@ -231,7 +274,11 @@ export function ExpandedPlayer() {
                 <div
                   className={cn(
                     "absolute -inset-[100%] transition-opacity duration-500",
-                    isPlaying && expanded ? "album-beam-active" : "album-beam-paused",
+                    expanded
+                      ? isPlaying
+                        ? "album-beam-active"
+                        : "album-beam-paused"
+                      : "opacity-0",
                   )}
                   style={{
                     background:
@@ -273,11 +320,9 @@ export function ExpandedPlayer() {
 
             {/* 3. Curved Progress Bar */}
             <div className="mt-4">
-              <CurvedProgress progress={progress} total={total} onSeek={seek} variant="expanded" />
-              <div className="mt-1.5 flex justify-between text-[11px] font-medium tabular-nums text-muted-foreground">
-                <span>{formatDuration(progress)}</span>
-                <span>{formatDuration(total)}</span>
-              </div>
+              {expanded && (
+                <ExpandedProgressScrubber fallbackDuration={fallbackDuration} onSeek={seek} />
+              )}
             </div>
 
             {/* 4. Option 1: Liquid Glass Pill Dock + Gradient Halo Play */}
@@ -738,22 +783,17 @@ export function ExpandedPlayer() {
                 </div>
 
                 <span className="rounded-full border border-white/15 bg-white/10 px-2.5 py-1 font-mono text-[10px] font-semibold text-foreground/75 backdrop-blur-xl">
-                  {lyricLines.filter((l) => l.trim().length > 0).length} lines
+                  {nonEmptyLyricLines.length} lines
                 </span>
               </div>
 
               {/* Row 2: Scrubber + Elapsed / Total Time */}
               <div>
-                <CurvedProgress
-                  progress={progress}
-                  total={total}
+                <ExpandedProgressScrubber
+                  fallbackDuration={fallbackDuration}
                   onSeek={seek}
-                  variant="expanded"
+                  compact
                 />
-                <div className="mt-1 flex justify-between text-[11px] font-medium tabular-nums text-foreground/75">
-                  <span>{formatDuration(progress)}</span>
-                  <span>{formatDuration(total)}</span>
-                </div>
               </div>
 
               {/* Row 3: Centered Transport Controls */}

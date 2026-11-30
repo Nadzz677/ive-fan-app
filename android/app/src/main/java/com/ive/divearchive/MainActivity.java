@@ -8,14 +8,23 @@ import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
 import android.view.View;
-import android.webkit.JavascriptInterface;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
 import androidx.core.app.ActivityCompat;
 import androidx.core.content.ContextCompat;
+import androidx.webkit.WebViewCompat;
+import androidx.webkit.WebViewFeature;
 import com.getcapacitor.BridgeActivity;
+import java.util.Arrays;
+import java.util.HashSet;
+import java.util.Set;
+import org.json.JSONObject;
 
 public class MainActivity extends BridgeActivity {
+
+    private static final Set<String> ALLOWED_WEB_ORIGINS = new HashSet<>(
+        Arrays.asList("https://ive-dive-archive.web.app", "https://localhost")
+    );
 
     private static String sanitizeText(String raw, String fallback, int maxLen) {
         if (raw == null) return fallback;
@@ -62,65 +71,61 @@ public class MainActivity extends BridgeActivity {
         }
     }
 
-    public class NativeAudioBridge {
-        @JavascriptInterface
-        public void updateMediaSession(
-            boolean playing,
-            String title,
-            String artist,
-            String album,
-            String artworkUrl,
-            double positionSeconds,
-            double durationSeconds
-        ) {
-            final String safeTitle = sanitizeText(title, "IVE: Dive Archive", 160);
-            final String safeArtist = sanitizeText(artist, "IVE", 120);
-            final String safeAlbum = sanitizeText(album, "Dive Archive", 160);
-            final String safeArtwork = sanitizeHttpsArtworkUrl(artworkUrl);
-            final long safePosMs = Double.isFinite(positionSeconds)
-                ? Math.max(0L, Math.round(positionSeconds * 1000.0))
-                : 0L;
-            final long safeDurMs = Double.isFinite(durationSeconds)
-                ? Math.max(1000L, Math.round(durationSeconds * 1000.0))
-                : 180_000L;
+    private void handleUpdateMediaSession(
+        boolean playing,
+        String title,
+        String artist,
+        String album,
+        String artworkUrl,
+        double positionSeconds,
+        double durationSeconds
+    ) {
+        final String safeTitle = sanitizeText(title, "IVE: Dive Archive", 160);
+        final String safeArtist = sanitizeText(artist, "IVE", 120);
+        final String safeAlbum = sanitizeText(album, "Dive Archive", 160);
+        final String safeArtwork = sanitizeHttpsArtworkUrl(artworkUrl);
+        final long safePosMs = Double.isFinite(positionSeconds)
+            ? Math.max(0L, Math.round(positionSeconds * 1000.0))
+            : 0L;
+        final long safeDurMs = Double.isFinite(durationSeconds)
+            ? Math.max(1000L, Math.round(durationSeconds * 1000.0))
+            : 180_000L;
 
-            runOnUiThread(() -> {
-                if (!isTrustedLocalWebViewOrigin()) return;
-                AudioKeepAliveService.isPlaybackActive = playing;
-                AudioKeepAliveService.isSessionActive = true;
-                try {
-                    Intent intent = new Intent(MainActivity.this, AudioKeepAliveService.class);
-                    intent.setAction(AudioKeepAliveService.ACTION_UPDATE_MEDIA);
-                    intent.putExtra(AudioKeepAliveService.EXTRA_PLAYING, playing);
-                    intent.putExtra(AudioKeepAliveService.EXTRA_TITLE, safeTitle);
-                    intent.putExtra(AudioKeepAliveService.EXTRA_ARTIST, safeArtist);
-                    intent.putExtra(AudioKeepAliveService.EXTRA_ALBUM, safeAlbum);
-                    intent.putExtra(AudioKeepAliveService.EXTRA_ARTWORK_URL, safeArtwork);
-                    intent.putExtra(AudioKeepAliveService.EXTRA_POSITION_MS, safePosMs);
-                    intent.putExtra(AudioKeepAliveService.EXTRA_DURATION_MS, safeDurMs);
+        runOnUiThread(() -> {
+            if (!isTrustedLocalWebViewOrigin()) return;
+            AudioKeepAliveService.isPlaybackActive = playing;
+            AudioKeepAliveService.isSessionActive = true;
+            try {
+                Intent intent = new Intent(MainActivity.this, AudioKeepAliveService.class);
+                intent.setAction(AudioKeepAliveService.ACTION_UPDATE_MEDIA);
+                intent.putExtra(AudioKeepAliveService.EXTRA_PLAYING, playing);
+                intent.putExtra(AudioKeepAliveService.EXTRA_TITLE, safeTitle);
+                intent.putExtra(AudioKeepAliveService.EXTRA_ARTIST, safeArtist);
+                intent.putExtra(AudioKeepAliveService.EXTRA_ALBUM, safeAlbum);
+                intent.putExtra(AudioKeepAliveService.EXTRA_ARTWORK_URL, safeArtwork);
+                intent.putExtra(AudioKeepAliveService.EXTRA_POSITION_MS, safePosMs);
+                intent.putExtra(AudioKeepAliveService.EXTRA_DURATION_MS, safeDurMs);
 
-                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-                        ContextCompat.startForegroundService(MainActivity.this, intent);
-                    } else {
-                        startService(intent);
-                    }
-                } catch (Exception ignored) {}
-            });
-        }
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                    ContextCompat.startForegroundService(MainActivity.this, intent);
+                } else {
+                    startService(intent);
+                }
+            } catch (Exception ignored) {}
+        });
+    }
 
-        @JavascriptInterface
-        public void stopMediaSession() {
-            runOnUiThread(() -> {
-                if (!isTrustedLocalWebViewOrigin()) return;
-                AudioKeepAliveService.isPlaybackActive = false;
-                AudioKeepAliveService.isSessionActive = false;
-                try {
-                    Intent stopIntent = new Intent(MainActivity.this, AudioKeepAliveService.class);
-                    stopIntent.setAction(AudioKeepAliveService.ACTION_STOP_SERVICE);
-                    startService(stopIntent);
-                } catch (Exception ignored) {}
-            });
-        }
+    private void handleStopMediaSession() {
+        runOnUiThread(() -> {
+            if (!isTrustedLocalWebViewOrigin()) return;
+            AudioKeepAliveService.isPlaybackActive = false;
+            AudioKeepAliveService.isSessionActive = false;
+            try {
+                Intent stopIntent = new Intent(MainActivity.this, AudioKeepAliveService.class);
+                stopIntent.setAction(AudioKeepAliveService.ACTION_STOP_SERVICE);
+                startService(stopIntent);
+            } catch (Exception ignored) {}
+        });
     }
 
     @Override
@@ -167,7 +172,36 @@ public class MainActivity extends BridgeActivity {
             settings.setAllowUniversalAccessFromFileURLs(false);
             settings.setGeolocationEnabled(false);
 
-            webView.addJavascriptInterface(new NativeAudioBridge(), "IveNativeAudio");
+            if (WebViewFeature.isFeatureSupported(WebViewFeature.WEB_MESSAGE_LISTENER)) {
+                WebViewCompat.addWebMessageListener(
+                    webView,
+                    "IveNativeAudioBridge",
+                    ALLOWED_WEB_ORIGINS,
+                    (view, message, sourceOrigin, isMainFrame, replyProxy) -> {
+                        if (!isMainFrame || sourceOrigin == null) return;
+                        if (!ALLOWED_WEB_ORIGINS.contains(sourceOrigin.toString())) return;
+                        String raw = message.getData();
+                        if (raw == null || raw.isEmpty()) return;
+                        try {
+                            JSONObject json = new JSONObject(raw);
+                            String type = json.optString("type", "");
+                            if ("updateMediaSession".equals(type)) {
+                                handleUpdateMediaSession(
+                                    json.optBoolean("playing", false),
+                                    json.optString("title", ""),
+                                    json.optString("artist", ""),
+                                    json.optString("album", ""),
+                                    json.optString("artworkUrl", ""),
+                                    json.optDouble("positionSeconds", 0.0),
+                                    json.optDouble("durationSeconds", 180.0)
+                                );
+                            } else if ("stopMediaSession".equals(type)) {
+                                handleStopMediaSession();
+                            }
+                        } catch (Exception ignored) {}
+                    }
+                );
+            }
 
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
                 getWindow().getDecorView().setImportantForAutofill(

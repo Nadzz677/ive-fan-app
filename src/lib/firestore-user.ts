@@ -3,7 +3,7 @@ import type { FavoriteKind } from "@/types";
 import type { Settings } from "./settings";
 import { db } from "./firebase";
 
-export interface UserDocData {
+interface UserDocData {
   favorites?: Record<FavoriteKind, string[]>;
   theme?: string;
   settings?: Settings;
@@ -14,8 +14,33 @@ export interface UserDocData {
 let activeUid: string | null = null;
 const uidListeners = new Set<(uid: string | null) => void>();
 
+// Single multiplexed Firestore onSnapshot per active user UID so theme, favorites,
+// settings, and recently-played never open 4 duplicate document subscriptions.
+interface SharedUserSubscription {
+  uid: string;
+  unsub: () => void;
+  listeners: Set<(data: UserDocData) => void>;
+  lastData: UserDocData | null;
+}
+
+let sharedSub: SharedUserSubscription | null = null;
+
+function teardownSharedSub() {
+  if (!sharedSub) return;
+  try {
+    sharedSub.unsub();
+  } catch {
+    /* ignore */
+  }
+  sharedSub = null;
+}
+
 export function setActiveUserUid(uid: string | null) {
+  if (activeUid === uid) return;
   activeUid = uid;
+  if (!uid) {
+    teardownSharedSub();
+  }
   uidListeners.forEach((listener) => listener(uid));
 }
 
@@ -54,14 +79,43 @@ export function subscribeUserDoc(
   onData: (data: UserDocData) => void,
 ): () => void {
   if (!db || !uid) return () => {};
-  return onSnapshot(
-    doc(db, "users", uid),
-    (snapshot) => {
-      if (!snapshot.exists()) return;
-      onData(snapshot.data() as UserDocData);
-    },
-    (err) => {
-      console.warn("[Firestore] User doc subscription error:", err);
-    },
-  );
+
+  if (!sharedSub || sharedSub.uid !== uid) {
+    teardownSharedSub();
+    const listeners = new Set<(data: UserDocData) => void>();
+    const entry: SharedUserSubscription = {
+      uid,
+      listeners,
+      lastData: null,
+      unsub: () => {},
+    };
+    entry.unsub = onSnapshot(
+      doc(db, "users", uid),
+      (snapshot) => {
+        if (!snapshot.exists()) return;
+        const raw = snapshot.data();
+        if (!raw || typeof raw !== "object") return;
+        const data = raw as UserDocData;
+        entry.lastData = data;
+        entry.listeners.forEach((cb) => cb(data));
+      },
+      (err) => {
+        console.warn("[Firestore] User doc subscription error:", err);
+      },
+    );
+    sharedSub = entry;
+  }
+
+  const currentSub = sharedSub;
+  currentSub.listeners.add(onData);
+  if (currentSub.lastData) {
+    onData(currentSub.lastData);
+  }
+
+  return () => {
+    currentSub.listeners.delete(onData);
+    if (currentSub.listeners.size === 0 && sharedSub === currentSub) {
+      teardownSharedSub();
+    }
+  };
 }

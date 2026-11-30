@@ -11,7 +11,7 @@ import {
  * Firestore (`users/{uid}.recentlyPlayed`) when Firebase is configured.
  */
 const STORAGE_KEY = "ive-dive-archive:recently-played";
-export const MAX_RECENTLY_PLAYED = 15;
+const MAX_RECENTLY_PLAYED = 15;
 
 let ids: string[] = [];
 let hydrated = false;
@@ -30,6 +30,32 @@ function persistLocal() {
   }
 }
 
+function arraysEqual(a: string[], b: string[]): boolean {
+  if (a.length !== b.length) return false;
+  for (let i = 0; i < a.length; i++) {
+    if (a[i] !== b[i]) return false;
+  }
+  return true;
+}
+
+function attachForUid(uid: string | null) {
+  if (firestoreUnsub) {
+    firestoreUnsub();
+    firestoreUnsub = null;
+  }
+  if (!uid) return;
+  firestoreUnsub = subscribeUserDoc(uid, (data) => {
+    if (!Array.isArray(data.recentlyPlayed)) return;
+    const next = data.recentlyPlayed
+      .filter((x): x is string => typeof x === "string")
+      .slice(0, MAX_RECENTLY_PLAYED);
+    if (arraysEqual(ids, next)) return;
+    ids = next;
+    persistLocal();
+    emit();
+  });
+}
+
 function hydrate() {
   if (hydrated || typeof window === "undefined") return;
   hydrated = true;
@@ -41,32 +67,22 @@ function hydrate() {
     ids = [];
   }
 
-  onActiveUserUidChange((uid) => {
-    if (firestoreUnsub) {
-      firestoreUnsub();
-      firestoreUnsub = null;
-    }
-    if (!uid) return;
-    firestoreUnsub = subscribeUserDoc(uid, (data) => {
-      if (!Array.isArray(data.recentlyPlayed)) return;
-      ids = data.recentlyPlayed
-        .filter((x): x is string => typeof x === "string")
-        .slice(0, MAX_RECENTLY_PLAYED);
-      persistLocal();
-      emit();
-    });
-  });
+  attachForUid(getActiveUserUid());
+  onActiveUserUidChange(attachForUid);
 }
 
 export function pushRecentlyPlayed(trackId: string) {
   hydrate();
-  ids = [trackId, ...ids.filter((id) => id !== trackId)].slice(0, MAX_RECENTLY_PLAYED);
+  const next = [trackId, ...ids.filter((id) => id !== trackId)].slice(0, MAX_RECENTLY_PLAYED);
+  if (arraysEqual(ids, next)) return;
+  ids = next;
   persistLocal();
   void syncUserFields(getActiveUserUid(), { recentlyPlayed: ids });
   emit();
 }
 
 export function clearRecentlyPlayed() {
+  if (ids.length === 0) return;
   ids = [];
   persistLocal();
   void syncUserFields(getActiveUserUid(), { recentlyPlayed: [] });
@@ -76,12 +92,11 @@ export function clearRecentlyPlayed() {
 export function useRecentlyPlayed() {
   const [state, setState] = useState<string[]>(() => {
     hydrate();
-    return ids;
+    return [...ids];
   });
 
   useEffect(() => {
     hydrate();
-    setState([...ids]);
     const listener = () => setState([...ids]);
     listeners.add(listener);
     return () => {

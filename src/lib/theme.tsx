@@ -1,4 +1,12 @@
-import { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import { flushSync } from "react-dom";
 import { Capacitor } from "@capacitor/core";
 import { Haptics, ImpactStyle } from "@capacitor/haptics";
@@ -96,7 +104,7 @@ export const THEMES: ThemeMeta[] = [
   },
 ];
 
-export const isThemeId = (value: string) => THEMES.some((t) => t.id === value);
+const isThemeId = (value: string) => THEMES.some((t) => t.id === value);
 
 const STORAGE_KEY = "ive-dive-archive:theme";
 const DEFAULT_THEME = "default";
@@ -146,16 +154,30 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
         /* storage unavailable */
       }
     }
-    apply(stored);
     return stored;
   });
+  const themeRef = useRef(theme);
+  themeRef.current = theme;
+  const fallbackTimerRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    apply(theme);
+  }, [theme]);
+
+  useEffect(() => {
+    return () => {
+      if (fallbackTimerRef.current !== null) {
+        window.clearTimeout(fallbackTimerRef.current);
+      }
+    };
+  }, []);
 
   useEffect(() => {
     if (!uid) return;
     return subscribeUserDoc(uid, (data) => {
       if (!data.theme || !isThemeId(data.theme)) return;
+      if (data.theme === themeRef.current) return;
       setThemeState(data.theme);
-      apply(data.theme);
       try {
         window.localStorage.setItem(STORAGE_KEY, data.theme);
       } catch {
@@ -167,6 +189,11 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
   const setTheme = useCallback(
     (id: string, origin?: ThemeTransitionOrigin) => {
       if (!isThemeId(id) || id === theme) return;
+
+      if (fallbackTimerRef.current !== null) {
+        window.clearTimeout(fallbackTimerRef.current);
+        fallbackTimerRef.current = null;
+      }
 
       const previousTheme = theme;
       const isReducedMotion =
@@ -235,7 +262,10 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
       } else {
         dispatchStart(false);
         commitTheme();
-        window.setTimeout(dispatchEnd, 640);
+        fallbackTimerRef.current = window.setTimeout(() => {
+          fallbackTimerRef.current = null;
+          dispatchEnd();
+        }, 640);
       }
     },
     [theme, uid],

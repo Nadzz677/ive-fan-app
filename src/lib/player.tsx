@@ -7,90 +7,16 @@ import {
   useRef,
   useState,
 } from "react";
+import { Capacitor } from "@capacitor/core";
 import { tracks as allTracks, trackDuration } from "@/data/albums";
 import { getInstantAudioSrc, warmAudioCacheInBackground } from "./audio-sources";
 import { getLiveAlbum, getLiveTrack, getLiveTrackArtwork, useCatalog } from "./catalog";
+import { extractYouTubeId, resolveDirectAudioUrl } from "./media-urls";
 import type { Track } from "@/types";
 import { pushRecentlyPlayed } from "./recently-played";
 import { useSettings } from "./settings";
-import { sanitizeHttpsUrl } from "./url-security";
 
-export type RepeatMode = "off" | "all" | "one";
-
-/**
- * Normalizes any Direct Audio URL (Google Drive share links, Dropbox share links,
- * GitHub blob links, Archive.org, Cloudinary, Firebase Storage, or direct .mp3/.m4a/.ogg/.wav URLs)
- * into a direct streamable `https://` audio URL for instant HTML5 <audio> playback.
- */
-export function resolveDirectAudioUrl(input?: string): string | null {
-  if (!input) return null;
-  const safeInput = sanitizeHttpsUrl(input, { allowRelative: true });
-  if (!safeInput) return null;
-
-  // 1. Google Drive share URL -> direct download stream
-  // e.g. https://drive.google.com/file/d/FILE_ID/view?usp=sharing
-  const gdriveMatch =
-    safeInput.match(/drive\.google\.com\/file\/d\/([a-zA-Z0-9_-]+)/) ??
-    safeInput.match(/drive\.google\.com\/open\?id=([a-zA-Z0-9_-]+)/);
-  if (gdriveMatch?.[1]) {
-    return `https://docs.google.com/uc?export=download&id=${gdriveMatch[1]}`;
-  }
-
-  // 2. Dropbox share URL -> direct stream (raw=1)
-  if (safeInput.includes("dropbox.com/")) {
-    const rewritten = safeInput
-      .replace("www.dropbox.com", "dl.dropboxusercontent.com")
-      .replace(/[?&]dl=[01]/, "");
-    return sanitizeHttpsUrl(rewritten);
-  }
-
-  // 3. GitHub blob URL -> raw.githubusercontent.com
-  if (safeInput.includes("github.com/") && safeInput.includes("/blob/")) {
-    const rewritten = safeInput
-      .replace("github.com/", "raw.githubusercontent.com/")
-      .replace("/blob/", "/");
-    return sanitizeHttpsUrl(rewritten);
-  }
-
-  return safeInput;
-}
-
-/**
- * Extracts an 11-character YouTube Video ID from any YouTube URL format:
- * - https://www.youtube.com/watch?v=XXXXXXXXXXX
- * - https://youtu.be/XXXXXXXXXXX
- * - https://music.youtube.com/watch?v=XXXXXXXXXXX
- * - https://www.youtube.com/embed/XXXXXXXXXXX
- * - https://www.youtube.com/shorts/XXXXXXXXXXX
- * - Raw 11-character video ID
- */
-export function extractYouTubeId(input?: string): string | null {
-  if (!input) return null;
-  const trimmed = input.trim();
-  if (!trimmed) return null;
-
-  if (/^[a-zA-Z0-9_-]{11}$/.test(trimmed)) {
-    return trimmed;
-  }
-
-  try {
-    const url = new URL(trimmed);
-    const vParam = url.searchParams.get("v");
-    if (vParam && /^[a-zA-Z0-9_-]{11}$/.test(vParam)) {
-      return vParam;
-    }
-    const segments = url.pathname.split("/").filter(Boolean);
-    const candidate = segments[segments.length - 1];
-    if (candidate && /^[a-zA-Z0-9_-]{11}$/.test(candidate)) {
-      return candidate;
-    }
-  } catch {
-    const match = trimmed.match(/(?:v=|youtu\.be\/|embed\/|shorts\/)([a-zA-Z0-9_-]{11})/);
-    if (match?.[1]) return match[1];
-  }
-
-  return null;
-}
+type RepeatMode = "off" | "all" | "one";
 
 interface YTPlayerInstance {
   loadVideoById: (
@@ -141,6 +67,11 @@ declare global {
   interface Window {
     YT?: YTGlobal;
     onYouTubeIframeAPIReady?: () => void;
+    /** Hardened AndroidX WebMessageListener bridge (new APK builds, main-frame origin-locked). */
+    IveNativeAudioBridge?: {
+      postMessage: (message: string) => void;
+    };
+    /** Legacy v1.0.0 APK JavascriptInterface fallback for backwards compatibility. */
     IveNativeAudio?: {
       updateMediaSession: (
         playing: boolean,
@@ -154,6 +85,65 @@ declare global {
       stopMediaSession: () => void;
     };
     __iveNativeMediaCommand?: (command: string, seekSeconds?: number) => void;
+  }
+}
+
+function hasNativeAudioBridge(): boolean {
+  return (
+    typeof window !== "undefined" && Boolean(window.IveNativeAudioBridge || window.IveNativeAudio)
+  );
+}
+
+function sendNativeMediaUpdate(
+  track: Track,
+  playing: boolean,
+  positionSeconds: number,
+  durationSeconds: number,
+) {
+  if (typeof window === "undefined") return;
+  const albumTitle = getLiveAlbum(track.albumId)?.title ?? "IVE Archive";
+  const artworkUrl = getLiveTrackArtwork(track) ?? "";
+  const artist = track.artist ?? "IVE";
+  try {
+    if (window.IveNativeAudioBridge) {
+      window.IveNativeAudioBridge.postMessage(
+        JSON.stringify({
+          type: "updateMediaSession",
+          playing,
+          title: track.title,
+          artist,
+          album: albumTitle,
+          artworkUrl,
+          positionSeconds,
+          durationSeconds,
+        }),
+      );
+      return;
+    }
+    window.IveNativeAudio?.updateMediaSession(
+      playing,
+      track.title,
+      artist,
+      albumTitle,
+      artworkUrl,
+      positionSeconds,
+      durationSeconds,
+    );
+  } catch {
+    /* ignore on web browser */
+  }
+}
+
+function sendNativeMediaStop() {
+  if (typeof window === "undefined") return;
+  try {
+    if (window.IveNativeAudioBridge) {
+      window.IveNativeAudioBridge.postMessage(JSON.stringify({ type: "stopMediaSession" }));
+      return;
+    }
+    window.IveNativeAudio?.stopMediaSession();
+  } catch {
+    /* ignore on web browser */
   }
 }
 
@@ -200,10 +190,6 @@ interface PlayerContextValue {
   isPlaying: boolean;
   progress: number; // seconds
   effectiveDuration: number;
-  hasRealAudio: boolean;
-  audioSourceKind: "direct" | "youtube" | "simulated";
-  youtubeId: string | null;
-  queue: string[];
   shuffle: boolean;
   repeat: RepeatMode;
   expanded: boolean;
@@ -254,7 +240,7 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
   const [realDuration, setRealDuration] = useState<number | null>(null);
   const [ytFailed, setYtFailed] = useState(false);
   const [directAudioFailed, setDirectAudioFailed] = useState(false);
-  const [queue, setQueue] = useState<string[]>(allTracks.map((t) => t.id));
+  const [queue, setQueue] = useState<string[]>(() => allTracks.map((t) => t.id));
   const [shuffle, setShuffle] = useState(() => {
     if (typeof window === "undefined") return false;
     try {
@@ -276,6 +262,7 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
   const ytReadyRef = useRef(false);
   const ytInitializingRef = useRef(false);
   const loadedYtVideoIdRef = useRef<string | null>(null);
+  const loadedDirectUrlRef = useRef<string | null>(null);
   const audioRef = useRef<HTMLAudioElement | null>(null);
 
   // Guard timestamp whenever `expanded` toggles so opening/closing the full player NEVER stops audio
@@ -313,11 +300,6 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
   const useHtmlAudioEngine = Boolean(directAudioUrl && !directAudioFailed);
   const useYouTubeEngine = Boolean(!useHtmlAudioEngine && youtubeId && !ytFailed);
   const hasRealAudio = useHtmlAudioEngine || useYouTubeEngine;
-  const audioSourceKind: "direct" | "youtube" | "simulated" = useHtmlAudioEngine
-    ? "direct"
-    : useYouTubeEngine
-      ? "youtube"
-      : "simulated";
 
   const prewarmVideoId = useMemo(() => {
     if (youtubeId) return youtubeId;
@@ -453,6 +435,7 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
           if (ytPlayerRef.current && ytReadyRef.current) {
             ytPlayerRef.current.pauseVideo();
           }
+          loadedDirectUrlRef.current = targetDirectAudio;
           audioRef.current.src = targetDirectAudio;
           audioRef.current.currentTime = 0;
           void audioRef.current.play().catch(() => {});
@@ -516,6 +499,7 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
           if (ytPlayerRef.current && ytReadyRef.current) {
             ytPlayerRef.current.pauseVideo();
           }
+          loadedDirectUrlRef.current = targetDirectAudio;
           audioRef.current.src = targetDirectAudio;
           audioRef.current.currentTime = 0;
           void audioRef.current.play().catch(() => {});
@@ -543,22 +527,8 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
         ytPlayerRef.current.seekTo(0, true);
         ytPlayerRef.current.playVideo();
       }
-      if (currentTrack && typeof window !== "undefined" && window.IveNativeAudio) {
-        try {
-          const albumTitle = getLiveAlbum(currentTrack.albumId)?.title ?? "IVE Archive";
-          const artworkUrl = getLiveTrackArtwork(currentTrack) ?? "";
-          window.IveNativeAudio.updateMediaSession(
-            true,
-            currentTrack.title,
-            currentTrack.artist ?? "IVE",
-            albumTitle,
-            artworkUrl,
-            0,
-            effectiveDuration,
-          );
-        } catch {
-          /* ignore */
-        }
+      if (currentTrack) {
+        sendNativeMediaUpdate(currentTrack, true, 0, effectiveDuration);
       }
     } else if (settings.autoplay || repeat === "all") {
       next();
@@ -581,35 +551,34 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
 
   const toggle = useCallback(() => {
     if (!currentId) return;
-    setIsPlaying((prev) => {
-      const nextPlaying = !prev;
-      if (useHtmlAudioEngine && audioRef.current) {
-        if (nextPlaying) {
-          void audioRef.current.play().catch(() => {});
-        } else {
-          audioRef.current.pause();
-        }
-      } else if (useYouTubeEngine && ytPlayerRef.current && ytReadyRef.current) {
-        try {
-          if (nextPlaying) {
-            if (youtubeId && loadedYtVideoIdRef.current !== youtubeId) {
-              loadedYtVideoIdRef.current = youtubeId;
-              ytPlayerRef.current.loadVideoById({
-                videoId: youtubeId,
-                startSeconds: pendingStartSecRef.current || progressRef.current || 0,
-              });
-            } else {
-              ytPlayerRef.current.playVideo();
-            }
-          } else {
-            ytPlayerRef.current.pauseVideo();
-          }
-        } catch {
-          /* ignore */
-        }
+    const nextPlaying = !isPlayingRef.current;
+    setIsPlaying(nextPlaying);
+
+    if (useHtmlAudioEngine && audioRef.current) {
+      if (nextPlaying) {
+        void audioRef.current.play().catch(() => {});
+      } else {
+        audioRef.current.pause();
       }
-      return nextPlaying;
-    });
+    } else if (useYouTubeEngine && ytPlayerRef.current && ytReadyRef.current) {
+      try {
+        if (nextPlaying) {
+          if (youtubeId && loadedYtVideoIdRef.current !== youtubeId) {
+            loadedYtVideoIdRef.current = youtubeId;
+            ytPlayerRef.current.loadVideoById({
+              videoId: youtubeId,
+              startSeconds: pendingStartSecRef.current || progressRef.current || 0,
+            });
+          } else {
+            ytPlayerRef.current.playVideo();
+          }
+        } else {
+          ytPlayerRef.current.pauseVideo();
+        }
+      } catch {
+        /* ignore */
+      }
+    }
   }, [currentId, useHtmlAudioEngine, useYouTubeEngine, youtubeId]);
 
   const seek = useCallback(
@@ -621,22 +590,8 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
       seekLockUntilRef.current = Date.now() + 2200;
       pendingStartSecRef.current = clamped;
 
-      if (currentTrack && typeof window !== "undefined" && window.IveNativeAudio) {
-        try {
-          const albumTitle = getLiveAlbum(currentTrack.albumId)?.title ?? "IVE Archive";
-          const artworkUrl = getLiveTrackArtwork(currentTrack) ?? "";
-          window.IveNativeAudio.updateMediaSession(
-            isPlayingRef.current,
-            currentTrack.title,
-            currentTrack.artist ?? "IVE",
-            albumTitle,
-            artworkUrl,
-            clamped,
-            effectiveDuration,
-          );
-        } catch {
-          /* ignore */
-        }
+      if (currentTrack) {
+        sendNativeMediaUpdate(currentTrack, isPlayingRef.current, clamped, effectiveDuration);
       }
 
       if (useHtmlAudioEngine && audioRef.current) {
@@ -708,10 +663,11 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
   }, [clearSeekLock]);
 
   // ---------------------------------------------------------------------------
-  // PRE-WARM YOUTUBE PLAYER INSTANCE ON MOUNT
+  // LAZY YOUTUBE PLAYER INITIALIZATION (only loads IFrame API once YouTube playback is needed)
   // ---------------------------------------------------------------------------
   useEffect(() => {
     if (typeof window === "undefined") return;
+    if (!useYouTubeEngine || !isPlaying) return;
     if (ytPlayerRef.current || ytInitializingRef.current) return;
     const initialVid = youtubeId || prewarmVideoId;
     if (!initialVid) return;
@@ -842,7 +798,7 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
     return () => {
       cancelled = true;
     };
-  }, [youtubeId, prewarmVideoId]);
+  }, [youtubeId, prewarmVideoId, useYouTubeEngine, isPlaying]);
 
   // Sync active YouTube video when track or play state changes
   useEffect(() => {
@@ -938,27 +894,28 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
   // Sync rich Spotify-style MediaSession state (Title, Artist, Album, Cover Art, Scrubbing Position)
   // with native Android `AudioKeepAliveService` (promotes into Android Media Panel & Vivo Origin Island!)
   useEffect(() => {
-    if (typeof window === "undefined" || !window.IveNativeAudio) return;
-    try {
-      if (!currentTrack) {
-        window.IveNativeAudio.stopMediaSession();
-        return;
-      }
-      const albumTitle = getLiveAlbum(currentTrack.albumId)?.title ?? "IVE Archive";
-      const artworkUrl = getLiveTrackArtwork(currentTrack) ?? "";
-      window.IveNativeAudio.updateMediaSession(
-        isPlaying,
-        currentTrack.title,
-        currentTrack.artist ?? "IVE",
-        albumTitle,
-        artworkUrl,
-        progressRef.current,
-        effectiveDuration,
-      );
-    } catch {
-      /* ignore on web browser */
+    if (typeof window === "undefined" || !hasNativeAudioBridge()) return;
+    if (!currentTrack) {
+      sendNativeMediaStop();
+      return;
     }
+    sendNativeMediaUpdate(currentTrack, isPlaying, progressRef.current, effectiveDuration);
   }, [isPlaying, currentTrack, effectiveDuration]);
+
+  // Destroy YouTube player cleanly on Provider unmount
+  useEffect(() => {
+    return () => {
+      try {
+        ytPlayerRef.current?.destroy?.();
+      } catch {
+        /* ignore */
+      }
+      ytPlayerRef.current = null;
+      ytReadyRef.current = false;
+      ytInitializingRef.current = false;
+      loadedYtVideoIdRef.current = null;
+    };
+  }, []);
 
   // Receive hardware / lockscreen / Vivo Origin Island / notification media button commands from Android
   useEffect(() => {
@@ -983,9 +940,9 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
     };
   }, [toggle, next, previous, seek]);
 
-  // Prevent Chromium / YouTube IFrame inside Android WebView from detecting background visibility
+  // Prevent Chromium / YouTube IFrame inside native Android/iOS WebView from pausing in background
   useEffect(() => {
-    if (typeof document === "undefined") return;
+    if (typeof document === "undefined" || !Capacitor.isNativePlatform()) return;
     try {
       Object.defineProperty(document, "hidden", {
         configurable: true,
@@ -1010,8 +967,21 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
   // Register MediaSession metadata & lockscreen/notification controls (web browsers only;
   // native Android uses AudioKeepAliveService's dedicated MediaSession to avoid dual-session collisions)
   useEffect(() => {
-    if (typeof window !== "undefined" && window.IveNativeAudio) return;
-    if (typeof navigator === "undefined" || !("mediaSession" in navigator) || !currentTrack) return;
+    if (hasNativeAudioBridge()) return;
+    if (typeof navigator === "undefined" || !("mediaSession" in navigator)) return;
+    if (!currentTrack) {
+      try {
+        navigator.mediaSession.metadata = null;
+        navigator.mediaSession.playbackState = "none";
+        navigator.mediaSession.setActionHandler("play", null);
+        navigator.mediaSession.setActionHandler("pause", null);
+        navigator.mediaSession.setActionHandler("previoustrack", null);
+        navigator.mediaSession.setActionHandler("nexttrack", null);
+      } catch {
+        /* ignore */
+      }
+      return;
+    }
     try {
       const artworkUrl = getLiveTrackArtwork(currentTrack);
       const albumTitle = getLiveAlbum(currentTrack.albumId)?.title ?? "IVE Archive";
@@ -1024,18 +994,20 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
           : {}),
       });
       navigator.mediaSession.playbackState = isPlaying ? "playing" : "paused";
-      navigator.mediaSession.setActionHandler("play", () => setIsPlaying(true));
+      navigator.mediaSession.setActionHandler("play", () => {
+        if (!isPlayingRef.current) toggle();
+      });
       navigator.mediaSession.setActionHandler("pause", () => {
         // Ignore spurious OS/WebView mediaSession pause events during ExpandedPlayer open/close!
         if (Date.now() < modalTransitionUntilRef.current) return;
-        setIsPlaying(false);
+        if (isPlayingRef.current) toggle();
       });
       navigator.mediaSession.setActionHandler("previoustrack", () => previous());
       navigator.mediaSession.setActionHandler("nexttrack", () => next());
     } catch {
       /* ignore unsupported mediaSession actions */
     }
-  }, [currentTrack, isPlaying, next, previous]);
+  }, [currentTrack, isPlaying, next, previous, toggle]);
 
   // ---------------------------------------------------------------------------
   // ENGINE 1: Direct HTML5 <audio> Controller (0ms Latency, Native Background Audio)
@@ -1049,7 +1021,8 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
       return;
     }
 
-    if (audio.src !== directAudioUrl) {
+    if (loadedDirectUrlRef.current !== directAudioUrl) {
+      loadedDirectUrlRef.current = directAudioUrl;
       audio.src = directAudioUrl;
       audio.load();
     }
@@ -1061,9 +1034,9 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
     }
   }, [useHtmlAudioEngine, directAudioUrl, isPlaying]);
 
-  // Preload & cache the current and next queued tracks in the background for 0ms Next-track skips!
+  // Preload & cache the current and next queued tracks only while actively playing
   useEffect(() => {
-    if (!currentId) return;
+    if (!currentId || !isPlaying) return;
     const curr = catalogTracks.find((t) => t.id === currentId);
     if (curr?.audioUrl) {
       void warmAudioCacheInBackground(curr.audioUrl);
@@ -1077,7 +1050,7 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
         void warmAudioCacheInBackground(nextTrack.audioUrl);
       }
     }
-  }, [currentId, queue, catalogTracks]);
+  }, [currentId, isPlaying, queue, catalogTracks]);
 
   // ---------------------------------------------------------------------------
   // ENGINE 3: Simulated Timer Fallback
@@ -1115,10 +1088,6 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
       currentTrack,
       isPlaying,
       effectiveDuration,
-      hasRealAudio,
-      audioSourceKind,
-      youtubeId,
-      queue,
       shuffle,
       repeat,
       expanded,
@@ -1136,10 +1105,6 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
       currentTrack,
       isPlaying,
       effectiveDuration,
-      hasRealAudio,
-      audioSourceKind,
-      youtubeId,
-      queue,
       shuffle,
       repeat,
       expanded,
@@ -1220,7 +1185,16 @@ export function usePlayerControls() {
 }
 
 /**
- * Full player hook (includes live `progress` ticks for `MusicPlayer` and `ExpandedPlayer`).
+ * Live progress hook: subscribes ONLY to 220ms progress ticks so scrubbers don't re-render whole player trees.
+ */
+export function usePlayerProgress() {
+  const prog = useContext(PlayerProgressContext);
+  if (!prog) throw new Error("usePlayerProgress must be used inside PlayerProvider");
+  return prog;
+}
+
+/**
+ * Full player hook (includes live `progress` ticks).
  */
 export function usePlayer(): PlayerContextValue {
   const ctrl = useContext(PlayerControlContext);

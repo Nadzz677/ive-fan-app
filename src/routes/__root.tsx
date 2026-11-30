@@ -18,6 +18,7 @@ import { PlayerProvider } from "../lib/player";
 import { ThemeProvider } from "../lib/theme";
 import { SettingsProvider } from "../lib/settings";
 import { AuthProvider } from "../lib/auth";
+import { CatalogProvider } from "../lib/catalog-provider";
 import { STUDIO_ROUTE_PATH } from "../lib/studio-route";
 import { MusicPlayer } from "../components/MusicPlayer";
 import { ExpandedPlayer } from "../components/ExpandedPlayer";
@@ -163,32 +164,34 @@ function RootComponent() {
 
   return (
     <QueryClientProvider client={queryClient}>
-      <AuthProvider>
-        <ThemeProvider>
-          <ThemeTransitionOverlay />
-          {!isDesktopAdminRoute && <div aria-hidden="true" className="status-bar-scrim" />}
-          {isDesktopAdminRoute ? (
-            <Outlet />
-          ) : (
-            <WelcomeGate>
-              <SettingsProvider>
-                <FavoritesProvider>
-                  <PlayerProvider>
-                    <AndroidBackHandler />
-                    <div className="mx-auto min-h-screen w-full max-w-3xl pb-36">
-                      {/* Required: nested routes render here. Removing <Outlet /> breaks all child routes. */}
-                      <Outlet />
-                    </div>
-                    <MusicPlayer />
-                    <ExpandedPlayer />
-                    <BottomNav />
-                  </PlayerProvider>
-                </FavoritesProvider>
-              </SettingsProvider>
-            </WelcomeGate>
-          )}
-        </ThemeProvider>
-      </AuthProvider>
+      <CatalogProvider>
+        <AuthProvider>
+          <ThemeProvider>
+            <ThemeTransitionOverlay />
+            {!isDesktopAdminRoute && <div aria-hidden="true" className="status-bar-scrim" />}
+            {isDesktopAdminRoute ? (
+              <Outlet />
+            ) : (
+              <WelcomeGate>
+                <SettingsProvider>
+                  <FavoritesProvider>
+                    <PlayerProvider>
+                      <AndroidBackHandler />
+                      <div className="mx-auto min-h-screen w-full max-w-3xl pb-36">
+                        {/* Required: nested routes render here. Removing <Outlet /> breaks all child routes. */}
+                        <Outlet />
+                      </div>
+                      <MusicPlayer />
+                      <ExpandedPlayer />
+                      <BottomNav />
+                    </PlayerProvider>
+                  </FavoritesProvider>
+                </SettingsProvider>
+              </WelcomeGate>
+            )}
+          </ThemeProvider>
+        </AuthProvider>
+      </CatalogProvider>
     </QueryClientProvider>
   );
 }

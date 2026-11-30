@@ -15,7 +15,7 @@ export interface Settings {
   trackRecentlyPlayed: boolean;
 }
 
-export const DEFAULT_SETTINGS: Settings = {
+const DEFAULT_SETTINGS: Settings = {
   autoplay: true,
   rememberPlayback: true,
   trackRecentlyPlayed: true,
@@ -74,8 +74,17 @@ export function SettingsProvider({ children }: { children: React.ReactNode }) {
     return subscribeUserDoc(uid, (data) => {
       if (!data.settings) return;
       const merged = sanitizeSettings(data.settings);
-      setSettings(merged);
-      writeStorage(merged);
+      setSettings((prev) => {
+        if (
+          prev.autoplay === merged.autoplay &&
+          prev.rememberPlayback === merged.rememberPlayback &&
+          prev.trackRecentlyPlayed === merged.trackRecentlyPlayed
+        ) {
+          return prev;
+        }
+        writeStorage(merged);
+        return merged;
+      });
     });
   }, [uid]);
 

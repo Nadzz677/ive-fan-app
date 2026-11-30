@@ -3,7 +3,7 @@ import { useRouterState } from "@tanstack/react-router";
 import { Pause, Play, Shuffle, SkipBack, SkipForward } from "lucide-react";
 import { trackDuration } from "@/data/albums";
 import { useCatalog } from "@/lib/catalog";
-import { usePlayer } from "@/lib/player";
+import { usePlayerControls, usePlayerProgress } from "@/lib/player";
 import { STUDIO_ROUTE_PATH } from "@/lib/studio-route";
 import { cn } from "@/lib/utils";
 import { ArtworkImage } from "./ArtworkImage";
@@ -12,12 +12,22 @@ import { FavoriteButton } from "./FavoriteButton";
 
 const SWIPE_THRESHOLD = 45;
 
+function DockedProgressBar({
+  fallbackDuration,
+  onSeek,
+}: {
+  fallbackDuration: number;
+  onSeek: (sec: number) => void;
+}) {
+  const { progress, effectiveDuration } = usePlayerProgress();
+  const total = effectiveDuration || fallbackDuration;
+  return <CurvedProgress progress={progress} total={total} onSeek={onSeek} variant="docked" />;
+}
+
 export function MusicPlayer() {
   const {
     currentTrack,
     isPlaying,
-    progress,
-    effectiveDuration,
     shuffle,
     expanded,
     toggle,
@@ -26,7 +36,7 @@ export function MusicPlayer() {
     seek,
     toggleShuffle,
     setExpanded,
-  } = usePlayer();
+  } = usePlayerControls();
 
   const pathname = useRouterState({ select: (s) => s.location.pathname });
   const [dragX, setDragX] = useState(0);
@@ -54,7 +64,7 @@ export function MusicPlayer() {
   if (!currentTrack || pathname.startsWith(STUDIO_ROUTE_PATH)) return null;
 
   const album = getAlbum(currentTrack.albumId);
-  const total = effectiveDuration || trackDuration(currentTrack);
+  const fallbackDuration = trackDuration(currentTrack);
 
   const handlePointerDown = (e: React.PointerEvent) => {
     e.stopPropagation();
@@ -268,7 +278,7 @@ export function MusicPlayer() {
           onClick={(e) => e.stopPropagation()}
           onPointerDown={(e) => e.stopPropagation()}
         >
-          <CurvedProgress progress={progress} total={total} onSeek={seek} variant="docked" />
+          <DockedProgressBar fallbackDuration={fallbackDuration} onSeek={seek} />
         </div>
       </div>
     </div>

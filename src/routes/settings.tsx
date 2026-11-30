@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { lazy, Suspense, useState } from "react";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { Capacitor } from "@capacitor/core";
 import {
@@ -16,13 +16,16 @@ import {
 } from "lucide-react";
 import { PageHeader, SectionHeader } from "@/components/PageHeader";
 import { BackLink } from "@/components/BackLink";
-import { LegalInfoModal } from "@/components/LegalInfoModal";
 import { LEGAL_META, type LegalDocId } from "@/data/legal";
 import { useTheme } from "@/lib/theme";
 import { useSettings } from "@/lib/settings";
 import { useAuth } from "@/lib/auth";
 import { isFirebaseConfigured } from "@/lib/firebase";
 import { cn } from "@/lib/utils";
+
+const LegalInfoModal = lazy(() =>
+  import("@/components/LegalInfoModal").then((m) => ({ default: m.LegalInfoModal })),
+);
 
 export const Route = createFileRoute("/settings")({
   head: () => ({
@@ -41,8 +44,6 @@ export const Route = createFileRoute("/settings")({
   }),
   component: SettingsPage,
 });
-
-const APP_VERSION = "1.0.0";
 
 function ToggleRow({
   label,
@@ -340,11 +341,15 @@ function SettingsPage() {
           via official IVE / Starship YouTube embeds; lyrics referenced from AZLyrics.
         </p>
         <p className="mt-3 font-mono text-[10px] uppercase tracking-[0.18em] text-muted-foreground/80">
-          V{APP_VERSION} · Not affiliated with IVE or Starship Entertainment
+          V{LEGAL_META.version} · Not affiliated with IVE or Starship Entertainment
         </p>
       </section>
 
-      <LegalInfoModal docId={activeLegalDoc} onClose={() => setActiveLegalDoc(null)} />
+      {activeLegalDoc && (
+        <Suspense fallback={null}>
+          <LegalInfoModal docId={activeLegalDoc} onClose={() => setActiveLegalDoc(null)} />
+        </Suspense>
+      )}
     </div>
   );
 }

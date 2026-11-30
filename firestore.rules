@@ -1,20 +1,79 @@
 rules_version = '2';
 
+// ===============================================================
+// Assumed Data Model
+// ===============================================================
+//
+// Collection: albums/{albumId}, tracks/{trackId}, news/{newsId},
+//             members/{id}, config/{docId}
+//   - Publicly readable catalog collections managed exclusively by admins.
+//   - Admin writes are bounded by max top-level field count.
+//
+// Collection: users/{userId}
+//   Document ID: Firebase Auth UID (owner-only read/write/delete)
+//   Fields (all optional on partial merge):
+//     - favorites: map { song?: list<=300, album?: list<=100, member?: list<=20 }
+//     - theme: string (enum of valid album theme IDs from src/lib/theme.tsx)
+//     - settings: map { autoplay?: bool, rememberPlayback?: bool, trackRecentlyPlayed?: bool }
+//     - recentlyPlayed: list (max 15 track IDs, matching MAX_RECENTLY_PLAYED)
+//     - updatedAt: timestamp (must equal request.time / serverTimestamp())
+//
+// Collection: auditLogs/{logId}
+//   Document ID: auto-generated (admin-only read & append-only create; immutable)
+//   Fields (all required):
+//     - timestampMs: int (> 0)
+//     - adminEmail: string (1..200 chars)
+//     - adminUid: string (must equal request.auth.uid)
+//     - action: string (1..60 chars)
+//     - details: string (1..600 chars)
+//     - status: string ('staged' | 'live' | 'discarded')
+//     - createdAt: timestamp (must equal request.time / serverTimestamp())
+//
+// ===============================================================
+
 service cloud.firestore {
   match /databases/{database}/documents {
+    // ===============================================================
+    // Helper Functions
+    // ===============================================================
+
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+
     function isAdmin() {
-      return request.auth != null && (
+      return isAuthenticated() && (
         request.auth.token.admin == true ||
         request.auth.uid == "y0vz40TxTze8W225zMK7As8o4Uz2"
       );
     }
 
     function isOwner(userId) {
-      return request.auth != null && request.auth.uid == userId;
+      return isAuthenticated() && request.auth.uid == userId;
     }
 
     function isBoundedMap(data, maxKeys) {
       return data is map && data.keys().size() <= maxKeys;
+    }
+
+    // ===============================================================
+    // Domain Validators
+    // ===============================================================
+
+    function isValidTheme(theme) {
+      return theme is string && theme in [
+        'default',
+        'looks-can-kill',
+        'lucid-dream',
+        'revive-plus',
+        'ive-secret',
+        'ive-empathy',
+        'ive-switch',
+        'ive-mine',
+        'after-like',
+        'love-dive',
+        'eleven'
+      ];
     }
 
     function isValidFavorites(favs) {
@@ -36,12 +95,29 @@ service cloud.firestore {
     function isValidUserDoc(data) {
       return data is map
         && data.keys().hasOnly(['favorites', 'theme', 'settings', 'recentlyPlayed', 'updatedAt'])
-        && (!('theme' in data) || (data.theme is string && data.theme.size() <= 40))
-        && (!('recentlyPlayed' in data) || (data.recentlyPlayed is list && data.recentlyPlayed.size() <= 20))
+        && (!('theme' in data) || isValidTheme(data.theme))
+        && (!('recentlyPlayed' in data) || (data.recentlyPlayed is list && data.recentlyPlayed.size() <= 15))
         && (!('favorites' in data) || isValidFavorites(data.favorites))
         && (!('settings' in data) || isValidSettings(data.settings))
-        && (!('updatedAt' in data) || data.updatedAt is timestamp);
+        && (!('updatedAt' in data) || data.updatedAt == request.time);
     }
+
+    function isValidAuditLog(data) {
+      return data is map
+        && data.keys().hasOnly(['timestampMs', 'adminEmail', 'adminUid', 'action', 'details', 'status', 'createdAt'])
+        && data.keys().hasAll(['timestampMs', 'adminEmail', 'adminUid', 'action', 'details', 'status', 'createdAt'])
+        && data.timestampMs is int && data.timestampMs > 0
+        && data.adminEmail is string && data.adminEmail.size() > 0 && data.adminEmail.size() <= 200
+        && data.adminUid is string && data.adminUid == request.auth.uid
+        && data.action is string && data.action.size() > 0 && data.action.size() <= 60
+        && data.details is string && data.details.size() > 0 && data.details.size() <= 600
+        && data.status in ['staged', 'live', 'discarded']
+        && data.createdAt == request.time;
+    }
+
+    // ===============================================================
+    // Collection Rules
+    // ===============================================================
 
     match /albums/{albumId} {
       allow read: if true;
@@ -80,7 +156,7 @@ service cloud.firestore {
 
     match /auditLogs/{logId} {
       allow read: if isAdmin();
-      allow create: if isAdmin() && isBoundedMap(request.resource.data, 10);
+      allow create: if isAdmin() && isValidAuditLog(request.resource.data);
       allow update, delete: if false;
     }
 

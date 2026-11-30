@@ -1,5 +1,5 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { Disc3, Heart, ListMusic, Users } from "lucide-react";
 import { useCatalog } from "@/lib/catalog";
 import { useFavorites } from "@/lib/favorites";
@@ -58,9 +58,19 @@ function FavoritesPage() {
   const { getAlbum, getTrack, getMember } = useCatalog();
   const [tab, setTab] = useState<Tab>("all");
 
-  const songs = favorites.song.map(getTrack).filter((t) => !!t);
-  const savedAlbums = favorites.album.map(getAlbum).filter((a) => !!a);
-  const savedMembers = favorites.member.map(getMember).filter((m) => !!m);
+  const songs = useMemo(
+    () => favorites.song.map(getTrack).filter((t): t is NonNullable<typeof t> => !!t),
+    [favorites.song, getTrack],
+  );
+  const songQueue = useMemo(() => songs.map((t) => t.id), [songs]);
+  const savedAlbums = useMemo(
+    () => favorites.album.map(getAlbum).filter((a): a is NonNullable<typeof a> => !!a),
+    [favorites.album, getAlbum],
+  );
+  const savedMembers = useMemo(
+    () => favorites.member.map(getMember).filter((m): m is NonNullable<typeof m> => !!m),
+    [favorites.member, getMember],
+  );
   const totalSaved = songs.length + savedAlbums.length + savedMembers.length;
 
   const showSongs = tab === "songs" || (tab === "all" && songs.length > 0);
@@ -117,7 +127,7 @@ function FavoritesPage() {
               <div className="editorial-rule divide-y divide-white/[0.06] border-t pt-1">
                 {songs.map((track, idx) => (
                   <div key={track.id} className="py-0.5">
-                    <SongCard track={track} queue={songs.map((t) => t.id)} index={idx + 1} />
+                    <SongCard track={track} queue={songQueue} index={idx + 1} />
                   </div>
                 ))}
               </div>

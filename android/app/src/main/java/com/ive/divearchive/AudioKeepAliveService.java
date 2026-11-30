@@ -353,12 +353,18 @@ public class AudioKeepAliveService extends Service {
 
     private static boolean isSafePublicAddress(String host) {
         if (host == null || host.trim().isEmpty()) return false;
-        String lower = host.trim().toLowerCase();
-        if (lower.equals("localhost") || lower.endsWith(".local") || lower.endsWith(".internal")) {
+        String lower = host.trim().toLowerCase().replaceAll("\\.+$", "");
+        if (
+            lower.isEmpty() ||
+            lower.equals("localhost") ||
+            lower.endsWith(".localhost") ||
+            lower.endsWith(".local") ||
+            lower.endsWith(".internal")
+        ) {
             return false;
         }
         try {
-            InetAddress[] addresses = InetAddress.getAllByName(host);
+            InetAddress[] addresses = InetAddress.getAllByName(lower);
             if (addresses == null || addresses.length == 0) return false;
             for (InetAddress addr : addresses) {
                 if (
@@ -369,6 +375,21 @@ public class AudioKeepAliveService extends Service {
                     addr.isMulticastAddress()
                 ) {
                     return false;
+                }
+                byte[] b = addr.getAddress();
+                if (b.length == 4) {
+                    int a0 = b[0] & 0xff;
+                    int a1 = b[1] & 0xff;
+                    int a2 = b[2] & 0xff;
+                    // 0.0.0.0/8, 100.64.0.0/10 (CGNAT), 192.0.0.0/24, 198.18.0.0/15, 224.0.0.0+
+                    if (a0 == 0) return false;
+                    if (a0 == 100 && a1 >= 64 && a1 <= 127) return false;
+                    if (a0 == 192 && a1 == 0 && a2 == 0) return false;
+                    if (a0 == 198 && (a1 == 18 || a1 == 19)) return false;
+                    if (a0 >= 224) return false;
+                } else if (b.length == 16) {
+                    // Reject IPv6 ULA fc00::/7 (Java isSiteLocalAddress only checks deprecated fec0::/10)
+                    if ((b[0] & 0xfe) == 0xfc) return false;
                 }
             }
             return true;
@@ -417,9 +438,11 @@ public class AudioKeepAliveService extends Service {
                 String location = conn.getHeaderField("Location");
                 conn.disconnect();
                 conn = null;
-                if (location == null) return null;
+                if (location == null || location.length() > 2048) return null;
                 URL nextUrl = new URL(url, location);
+                if (nextUrl.toString().length() > 2048) return null;
                 if (!"https".equalsIgnoreCase(nextUrl.getProtocol())) return null;
+                if (nextUrl.getUserInfo() != null && !nextUrl.getUserInfo().isEmpty()) return null;
                 if (!isSafePublicAddress(nextUrl.getHost())) return null;
                 url = nextUrl;
                 conn = (HttpsURLConnection) url.openConnection();

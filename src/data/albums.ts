@@ -1,5 +1,5 @@
 import type { Album, Track } from "@/types";
-import { getAlbumArtwork, getSongArtwork } from "@/data/imageAssets";
+import { getAlbumArtwork } from "@/data/imageAssets";
 
 /**
  * Master IVE Discography Catalog (Verified through November 2026).
@@ -1971,26 +1971,6 @@ export const getAlbum = (id?: string) => {
   };
 };
 
-/**
- * Returns artwork URL for a specific track, inheriting from its parent album unless overridden.
- */
-export const getTrackArtwork = (track?: Track | { id?: string; albumId?: string } | null) => {
-  return getSongArtwork(track);
-};
-
-/**
- * Returns the track list for a given release in its exact canonical ordering.
- */
-export const getAlbumTracks = (albumId: string): Track[] => {
-  const album = getAlbum(albumId);
-  if (!album) return [];
-  return album.trackIds
-    .map((tid) => tracks.find((t) => t.id === tid))
-    .filter((t): t is Track => Boolean(t));
-};
-
-export const getTrack = (id?: string) => tracks.find((t) => t.id === id);
-
 /** Fallback duration estimator in seconds. */
 export const trackDuration = (track?: Track | null) => track?.duration ?? 180;
 
@@ -2002,14 +1982,3 @@ export const hasPartialTracklist = (album: Album) => album.trackIds.length < alb
 
 export const featuredAlbumId = "looks-can-kill";
 export const featuredTrackId = "lck-1";
-
-/** Albums sorted chronologically newest-first for the discography view. */
-export const recentAlbums = [...albums].sort(
-  (a, b) => new Date(b.releaseDate).getTime() - new Date(a.releaseDate).getTime(),
-);
-
-export const titleTracks = tracks.filter((t) => t.isTitleTrack);
-export const koreanTracks = tracks.filter((t) => t.language === "Korean");
-export const japaneseTracks = tracks.filter((t) => t.language === "Japanese");
-export const englishTracks = tracks.filter((t) => t.language === "English");
-export const soloTracks = tracks.filter((t) => t.isSolo);

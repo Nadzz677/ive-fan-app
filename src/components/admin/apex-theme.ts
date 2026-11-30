@@ -1,25 +1,13 @@
 import { cn } from "@/lib/utils";
 
 /**
- * M.R.A. Reference Color Palette (from media_1795593444624_217181ba.jpg):
+ * Admin Studio Color Palette (Dark & Light modes):
  * - Sidebar / Chrome: Matte Slate-Petrol `#22303c`
- * - Active Sidebar Pill: Pure White `#ffffff` with `#1b242d` dark charcoal text/icon
  * - Workspace Canvas: Deep Matte Charcoal-Slate `#1f262d`
  * - Card / Panel Surface: Elevated Dark Charcoal `#181e24`
- * - Search / Recessed Inputs: `#252e37`
- * - Primary Accent: Mint-Aqua Teal `#5ce1b8`
- * - Secondary / Badge Accent: Coral-Rose `#e04f67`
- * - Tertiary Tag Accent: Soft Periwinkle-Lavender `#c9c4f6`
+ * - Accents: Mint-Aqua Teal `#5ce1b8`, Coral-Rose `#e04f67`, Lavender `#c9c4f6`
  */
-export const MRA_COLORS = {
-  mint: "#5ce1b8",
-  coral: "#e04f67",
-  lavender: "#c9c4f6",
-  amber: "#f5c43d",
-} as const;
-
-export interface AdminTheme {
-  isLight: boolean;
+interface AdminTheme {
   shellBg: string;
   chromeBg: string;
   chromeHeaderBg: string;
@@ -41,10 +29,7 @@ export interface AdminTheme {
 
 export function getAdminTheme(isLight: boolean): AdminTheme {
   const shellBg = isLight ? "bg-[#f3f5f8] text-[#1b242d]" : "bg-[#1f262d] text-[#eef3f7]";
-
-  const chromeBg = isLight
-    ? "bg-[#22303c] border-[#2c3c4a] text-[#eef3f7]"
-    : "bg-[#22303c] border-[#2c3c4a]";
+  const chromeBg = "bg-[#22303c] border-[#2c3c4a] text-[#eef3f7]";
 
   const chromeHeaderBg = isLight
     ? "bg-white/95 border-[#dfe5ec]"
@@ -89,7 +74,6 @@ export function getAdminTheme(isLight: boolean): AdminTheme {
   );
 
   return {
-    isLight,
     shellBg,
     chromeBg,
     chromeHeaderBg,
