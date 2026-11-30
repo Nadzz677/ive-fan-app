@@ -45,7 +45,6 @@ export function LegalInfoModal({ docId, onClose }: LegalInfoModalProps) {
   const isFaq = docId === "faq";
   const doc = isFaq ? null : LEGAL_DOCUMENTS[docId];
 
-  const headerEyebrow = isFaq ? "HELP CENTER" : doc!.eyebrow;
   const headerTitle = isFaq ? "Frequently Asked Questions" : doc!.title;
   const headerSubtitle = isFaq
     ? "Everything you need to know about IVE: Dive Archive, media sources, and support."
@@ -77,19 +76,18 @@ export function LegalInfoModal({ docId, onClose }: LegalInfoModalProps) {
         {/* Top Sticky Header */}
         <div className="editorial-rule flex shrink-0 items-start justify-between gap-3 border-b px-5 pt-5 pb-4">
           <div className="min-w-0 flex-1">
-            <div className="flex items-center gap-1.5 font-mono text-[9.5px] font-semibold uppercase tracking-[0.22em] text-primary">
-              <HeaderIcon size={12} />
-              <span>{headerEyebrow}</span>
-              <span className="opacity-45">·</span>
-              <span className="text-muted-foreground">{LEGAL_META.lastUpdated}</span>
+            <div className="flex items-center gap-2.5">
+              <span className="grid h-8 w-8 shrink-0 place-items-center rounded-xl border border-primary/25 bg-primary/12 text-primary">
+                <HeaderIcon size={16} />
+              </span>
+              <h2
+                id="legal-modal-title"
+                className="font-editorial text-2xl font-semibold leading-tight text-foreground"
+              >
+                {headerTitle}
+              </h2>
             </div>
-            <h2
-              id="legal-modal-title"
-              className="font-editorial mt-1.5 text-2xl font-semibold leading-tight text-foreground"
-            >
-              {headerTitle}
-            </h2>
-            <p className="mt-1 text-xs leading-relaxed text-muted-foreground">{headerSubtitle}</p>
+            <p className="mt-2 text-xs leading-relaxed text-muted-foreground">{headerSubtitle}</p>
           </div>
           <button
             type="button"
@@ -105,7 +103,7 @@ export function LegalInfoModal({ docId, onClose }: LegalInfoModalProps) {
         <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 py-4 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
           {isFaq ? (
             <div className="space-y-2.5">
-              {FAQ_ITEMS.map((item, idx) => {
+              {FAQ_ITEMS.map((item) => {
                 const isOpen = openFaqId === item.id;
                 return (
                   <div
@@ -113,8 +111,8 @@ export function LegalInfoModal({ docId, onClose }: LegalInfoModalProps) {
                     className={cn(
                       "overflow-hidden rounded-2xl border transition-colors",
                       isOpen
-                        ? "border-primary/45 bg-primary/[0.08]"
-                        : "editorial-rule bg-surface/45",
+                        ? "border-primary/40 bg-primary/[0.08]"
+                        : "border-white/[0.08] bg-white/[0.03]",
                     )}
                   >
                     <button
@@ -123,14 +121,9 @@ export function LegalInfoModal({ docId, onClose }: LegalInfoModalProps) {
                       onClick={() => setOpenFaqId(isOpen ? null : item.id)}
                       className="flex w-full items-center justify-between gap-3 px-4 py-3.5 text-left"
                     >
-                      <div className="flex min-w-0 items-baseline gap-2.5">
-                        <span className="font-mono text-[10px] font-semibold text-primary">
-                          {String(idx + 1).padStart(2, "0")}
-                        </span>
-                        <span className="text-[13px] font-semibold leading-snug text-foreground">
-                          {item.question}
-                        </span>
-                      </div>
+                      <span className="text-[13px] font-semibold leading-snug text-foreground">
+                        {item.question}
+                      </span>
                       <ChevronDown
                         size={15}
                         className={cn(
@@ -141,7 +134,7 @@ export function LegalInfoModal({ docId, onClose }: LegalInfoModalProps) {
                     </button>
                     {isOpen && (
                       <div className="border-t border-white/[0.08] px-4 pt-2.5 pb-3.5">
-                        <p className="text-xs leading-relaxed text-muted-foreground">
+                        <p className="text-[13px] leading-relaxed text-muted-foreground">
                           {item.answer}
                         </p>
                       </div>
@@ -151,29 +144,27 @@ export function LegalInfoModal({ docId, onClose }: LegalInfoModalProps) {
               })}
             </div>
           ) : (
-            <div className="space-y-5">
-              {doc!.sections.map((section, idx) => (
-                <section key={section.title} className="space-y-2">
-                  <div className="flex items-baseline gap-2">
-                    <span className="font-mono text-[10px] font-semibold text-primary">
-                      {String(idx + 1).padStart(2, "0")}
-                    </span>
-                    <h3 className="font-editorial text-xl font-semibold leading-snug text-foreground">
-                      {section.title}
-                    </h3>
-                  </div>
+            <div className="space-y-3">
+              {doc!.sections.map((section) => (
+                <section
+                  key={section.title}
+                  className="space-y-2 rounded-2xl border border-white/[0.08] bg-white/[0.03] p-4"
+                >
+                  <h3 className="font-editorial text-[17px] font-semibold leading-snug text-foreground">
+                    {section.title}
+                  </h3>
 
                   {section.paragraphs?.map((para, pIdx) => (
-                    <p key={pIdx} className="text-xs leading-relaxed text-foreground/85">
+                    <p key={pIdx} className="text-[13px] leading-relaxed text-foreground/85">
                       {para}
                     </p>
                   ))}
 
                   {section.bullets && section.bullets.length > 0 && (
-                    <ul className="space-y-1.5 pt-0.5 text-xs leading-relaxed text-muted-foreground">
+                    <ul className="space-y-2 pt-0.5 text-[13px] leading-relaxed text-muted-foreground">
                       {section.bullets.map((bullet, bIdx) => (
-                        <li key={bIdx} className="flex items-start gap-2">
-                          <span className="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-primary/80" />
+                        <li key={bIdx} className="flex items-start gap-2.5">
+                          <span className="mt-2 h-1.5 w-1.5 shrink-0 rounded-full bg-primary/80" />
                           <span>{bullet}</span>
                         </li>
                       ))}

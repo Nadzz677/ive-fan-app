@@ -8,7 +8,6 @@ export interface LegalSection {
 
 export interface LegalDocument {
   id: Exclude<LegalDocId, "faq">;
-  eyebrow: string;
   title: string;
   subtitle: string;
   sections: LegalSection[];
@@ -25,36 +24,27 @@ export const LEGAL_META = {
   creator: "Nadzz677",
   githubUrl: "https://github.com/Nadzz677",
   contactEmail: "nadzhaa254@gmail.com",
-  lastUpdated: "November 2026",
   version: "1.0.0",
 } as const;
 
 export const LEGAL_DOCUMENTS: Record<Exclude<LegalDocId, "faq">, LegalDocument> = {
   developer: {
     id: "developer",
-    eyebrow: "CREATOR NOTE",
     title: "About the Developer",
     subtitle: "Built independently by a fellow DIVE to celebrate IVE's music and eras.",
     sections: [
       {
         title: "Made by a DIVE, for DIVEs",
         paragraphs: [
-          "Hi! IVE: Dive Archive was designed and built independently by Nadzz677 — a 19-year-old developer who is also a proud DIVE.",
-          "This project was created purely out of genuine admiration for IVE (An Yujin, Gaeul, Rei, Jang Wonyoung, Liz, and Leeseo), with one simple goal: welcoming new listeners and giving fellow fans a polished, distraction-free home to explore more about IVE's eras, members, discography, and lyrics.",
+          "Designed and built independently by Nadzz677 — a 19-year-old developer and fellow DIVE — as a clean, distraction-free home to explore IVE's eras, members, discography, and lyrics.",
         ],
       },
       {
-        title: "Why This Archive Exists",
+        title: "What This Archive Offers",
         bullets: [
-          "To make discovering IVE's full Korean, Japanese, and global discography effortless and enjoyable in one cohesive editorial experience.",
-          "To celebrate every comeback era through 11 custom album-inspired color palettes, member dossiers, and Original & Romanized sing-along lyrics.",
-          "100% passion-driven: zero ads, zero paywalls, and zero commercial profit — built purely to share love for IVE.",
-        ],
-      },
-      {
-        title: "Connect & Feedback",
-        paragraphs: [
-          "Have a suggestion, spotted a lyric typo, or just want to say hello? Feel free to check out GitHub (@Nadzz677) or reach out directly via email at nadzhaa254@gmail.com!",
+          "Complete 2021–2026 Korean, Japanese, and global discography in one editorial space.",
+          "12 Living Era color palettes, 6 member dossiers, and Original & Romanized lyrics.",
+          "100% passion-driven — zero ads, zero paywalls, and zero commercial profit.",
         ],
       },
     ],
@@ -62,42 +52,40 @@ export const LEGAL_DOCUMENTS: Record<Exclude<LegalDocId, "faq">, LegalDocument> 
 
   copyright: {
     id: "copyright",
-    eyebrow: "INTELLECTUAL PROPERTY",
     title: "Copyright & Fan Disclaimer",
     subtitle:
       "Independent non-commercial fan archive — all rights belong to their rightful owners.",
     sections: [
       {
-        title: "Non-Affiliation Notice",
+        title: "Non-Affiliation",
         paragraphs: [
-          "IVE: Dive Archive is an independent, non-commercial, fan-made editorial archive created and maintained by Nadzz677 for DIVEs.",
-          "This application is not affiliated with, endorsed by, sponsored by, or officially connected to IVE, Starship Entertainment, Kakao Entertainment, Columbia Records, or Sony Music Japan.",
+          "IVE: Dive Archive is an unofficial, non-commercial fan project and is not affiliated with, endorsed by, or connected to IVE, Starship Entertainment, Kakao Entertainment, Columbia Records, or Sony Music Japan.",
         ],
       },
       {
-        title: "Ownership of Artist & Media Rights",
+        title: "Artist & Media Rights",
         paragraphs: [
-          "All artist names (IVE, An Yujin, Gaeul, Rei, Jang Wonyoung, Liz, and Leeseo), stage identities, logos, album titles, cover artwork, concept photography, music videos, audio recordings, and original lyrics are the exclusive copyright and trademark property of Starship Entertainment and their respective rights holders, composers, lyricists, and photographers.",
+          "All artist names, logos, album titles, artwork, concept photography, music videos, recordings, and lyrics belong exclusively to Starship Entertainment and their respective rights holders, composers, lyricists, and photographers.",
         ],
       },
       {
         title: "Music & Lyrics Sources",
         bullets: [
-          "Music & Audio Streams: Track playback is delivered via the official YouTube IFrame Player API using embeds sourced from the official IVE and Starship Entertainment YouTube channels (subject to YouTube's Terms of Service), alongside linked external cloud audio sources where configured.",
-          "Lyrics Reference: Original and Romanized lyrics displayed in the lyrics viewer are referenced from AZLyrics solely for non-commercial fan sing-along and language appreciation. All underlying lyric copyrights remain exclusively with the original lyricists, publishers, and Starship Entertainment.",
-          "No Piracy or File Downloads: This app is 100% free, displays zero ads, generates $0 revenue, and does not sell, redistribute, or provide downloadable MP3/audio files.",
+          "Audio & MVs: Streamed via the official YouTube IFrame API from official IVE and Starship Entertainment channels (subject to YouTube's Terms of Service).",
+          "Lyrics: Original and Romanized lyrics are referenced from AZLyrics for non-commercial fan sing-along and language appreciation.",
+          "No Downloads: Completely free with zero ads, zero revenue, and no downloadable audio files.",
         ],
       },
       {
-        title: "Support IVE on Official Platforms",
+        title: "Support IVE Officially",
         paragraphs: [
-          "Streams inside IVE: Dive Archive do not count toward Korean or international music charts (Melon, Genie, Bugs, Flo, Vibe, Spotify, Apple Music, or music-show tracking). Please continue streaming, purchasing albums, and watching official music videos directly on official platforms to support IVE.",
+          "Playback here does not count toward Melon, Genie, Spotify, Apple Music, or music-show charts. Please continue supporting IVE directly on official platforms.",
         ],
       },
       {
-        title: "Copyright Takedown & Attribution Requests",
+        title: "Takedown & Attribution",
         paragraphs: [
-          "We deeply respect the work of IVE, Starship Entertainment, photographers, lyricists, and publishers. If you are a rights holder or authorized representative and would like any image, lyric entry, or media link removed or credited differently, please email nadzhaa254@gmail.com and we will act promptly within 24–48 hours.",
+          "Rights holders or authorized representatives requesting removal or credit updates for any image, lyric, or media link can email nadzhaa254@gmail.com for prompt action within 24–48 hours.",
         ],
       },
     ],
@@ -105,46 +93,36 @@ export const LEGAL_DOCUMENTS: Record<Exclude<LegalDocId, "faq">, LegalDocument> 
 
   terms: {
     id: "terms",
-    eyebrow: "USAGE AGREEMENT",
     title: "Terms & Conditions",
-    subtitle: "Clear rules on what IVE: Dive Archive does, does not do, and how it may be used.",
+    subtitle: "How IVE: Dive Archive works and how it may be used.",
     sections: [
       {
-        title: "Acceptance of Terms",
+        title: "Overview",
         paragraphs: [
-          "By accessing or using IVE: Dive Archive on the web or Android, you agree to these Terms & Conditions. This project is provided purely as a personal, non-commercial fan archive maintained by Nadzz677.",
+          "By using IVE: Dive Archive on web or mobile, you agree to these terms. This app is provided as-is for personal, non-commercial fan discovery.",
         ],
       },
       {
-        title: "What This App Does",
+        title: "What This App Provides",
         bullets: [
-          "Organizes IVE's 2021–2026 Korean, Japanese, and global discography, six member dossiers, birthday countdowns, and curated news dispatches.",
-          "Provides an album-themed interface (11 Living Era themes) with an embedded YouTube music player and Original / Romanized lyrics viewer.",
-          "Saves your Favorites, Era Theme, and playback preferences seamlessly on your device and anonymous session.",
+          "Discography browser, 6 member dossiers, birthday countdowns, and curated news dispatches.",
+          "12 Living Era themes with an embedded YouTube music & MV player and lyrics viewer.",
+          "Automatic syncing for your Favorites, selected era theme, and playback preferences.",
         ],
       },
       {
-        title: "What This App Does Not Do",
+        title: "Limitations",
         bullets: [
-          "Does not represent IVE or Starship Entertainment, and does not publish official agency notices, fanclub memberships, concert tickets, or merchandise.",
-          "Does not offer downloadable music files, paid subscriptions, or commercial streaming services.",
-          "Does not count toward official streaming charts or music-show voting.",
-          "Does not guarantee uninterrupted availability of third-party YouTube embeds, external images, or internet-dependent links.",
+          "Not an official agency channel — does not sell merchandise, tickets, or memberships.",
+          "Does not provide downloadable audio files or count toward official streaming charts.",
+          "Third-party YouTube embeds and external media links depend on their respective hosts.",
         ],
       },
       {
         title: "Acceptable Use",
         bullets: [
-          "Use the app strictly for personal, non-commercial fandom enjoyment and reference.",
-          "Do not scrape, commercially resell, redistribute, or misrepresent this app as an official Starship Entertainment product.",
-          "Respect the intellectual property rights of IVE, Starship Entertainment, and all credited creators at all times.",
-        ],
-      },
-      {
-        title: "Third-Party Services & Disclaimer",
-        paragraphs: [
-          "Embedded YouTube playback is subject to YouTube's Terms of Service and Google's Privacy Policy. External artwork and media links remain the responsibility of their respective hosts.",
-          'IVE: Dive Archive is provided "as-is" without warranties of any kind. Features, catalog entries, or policies may be updated at any time to keep the archive accurate and enjoyable.',
+          "Use strictly for personal, non-commercial fandom enjoyment and reference.",
+          "Do not scrape, resell, redistribute, or present this app as an official Starship product.",
         ],
       },
     ],
@@ -152,37 +130,34 @@ export const LEGAL_DOCUMENTS: Record<Exclude<LegalDocId, "faq">, LegalDocument> 
 
   privacy: {
     id: "privacy",
-    eyebrow: "DATA TRANSPARENCY",
     title: "Privacy Policy",
-    subtitle: "No sign-up, no ads, and zero personal information collected from fan users.",
+    subtitle: "No sign-up, no ads, and zero personal data collected from fans.",
     sections: [
       {
-        title: "No Personal Information Collected",
+        title: "Zero Personal Data",
         paragraphs: [
-          "IVE: Dive Archive never asks fan users for their name, email address, phone number, physical location, contacts, or password. There are no user profiles, advertisements, or third-party ad trackers.",
+          "We never ask fan users for names, emails, phone numbers, locations, or passwords. There are no user profiles, ads, or third-party ad trackers.",
         ],
       },
       {
-        title: "Anonymous Session & On-Device Storage",
+        title: "Anonymous Sync & Local Storage",
         bullets: [
-          "Anonymous Sync: When online, Google Firebase assigns a random, anonymous device ID solely so your Favorites, Era Theme, and playback preferences stay synced cleanly.",
-          "Local Device Storage: Your browser or Android app stores your Welcome Tour status, selected theme, favorites, shuffle preference, playback settings, last-played track (only when 'Remember last session' is enabled), and a temporary bounded cache for fast loading.",
+          "Anonymous Sync: Google Firebase assigns a random anonymous device ID when online solely to sync your Favorites, Era Theme, and playback preferences.",
+          "On-Device Storage: Stores your Welcome Tour status, theme, favorites, playback settings, and last-played track (when 'Remember last session' is enabled).",
         ],
       },
       {
-        title: "Third-Party Services Used",
+        title: "Third-Party Services",
         bullets: [
-          "Google Cloud / Firebase: Hosts the live archive catalog and anonymous preference sync.",
-          "YouTube IFrame API (Google LLC): Streams embedded official music playback and may set standard YouTube playback cookies/telemetry governed by Google's Privacy Policy.",
-          "Google Fonts: Loads the editorial typography used in the interface.",
-          'External Image CDNs: Artwork and photos are requested with referrerPolicy="no-referrer" so third-party image hosts do not receive your browsing origin.',
+          "Google Cloud / Firebase: Live catalog hosting and anonymous preference sync.",
+          "YouTube IFrame API: Embedded official audio/MV playback governed by Google's Privacy Policy.",
+          "Google Fonts & External Image CDNs: Interface typography and artwork loaded with no-referrer protection.",
         ],
       },
       {
-        title: "Your Controls & Data Deletion",
+        title: "Your Controls",
         paragraphs: [
-          "You remain in full control of your preferences at all times: you can toggle off 'Remember last session' in Settings, or clear your browser/app storage (or uninstall the app) at any time to wipe all locally stored data and reset your anonymous session.",
-          "For any privacy question or inquiry, contact nadzhaa254@gmail.com.",
+          "Toggle off 'Remember last session' in Settings anytime, or clear app/browser storage (or uninstall) to wipe all local data and reset your anonymous session.",
         ],
       },
     ],
@@ -192,44 +167,44 @@ export const LEGAL_DOCUMENTS: Record<Exclude<LegalDocId, "faq">, LegalDocument> 
 export const FAQ_ITEMS: FaqItem[] = [
   {
     id: "official",
-    question: "Is IVE: Dive Archive an official Starship Entertainment app?",
+    question: "Is this an official Starship Entertainment app?",
     answer:
-      "No. IVE: Dive Archive is an unofficial, 100% free, ad-free fan project built by Nadzz677 for DIVEs. It is not affiliated with or endorsed by IVE or Starship Entertainment, and all artist rights belong to their rightful owners.",
+      "No. IVE: Dive Archive is an unofficial, 100% free, ad-free fan project built by Nadzz677 for DIVEs. All artist rights belong to their rightful owners.",
   },
   {
     id: "charts",
-    question: "Do streams here count toward Spotify, Melon, or music-show charts?",
+    question: "Do streams count toward Spotify, Melon, or music-show charts?",
     answer:
-      "No. Music playback inside this archive is for personal discovery and enjoyment only and does not count toward official streaming charts. Please support IVE by streaming and purchasing directly on official platforms (Melon, Genie, Spotify, Apple Music, and YouTube Official).",
+      "No. Playback here is for personal discovery only. Please stream and purchase directly on Melon, Genie, Spotify, Apple Music, and YouTube Official to support IVE.",
   },
   {
     id: "sources",
     question: "Where do the music streams and lyrics come from?",
     answer:
-      "Songs are played using embedded YouTube streams sourced from the official IVE and Starship Entertainment YouTube channels (plus linked cloud sources where configured). Original and Romanized lyrics are referenced from AZLyrics for non-commercial fan sing-along.",
+      "Audio and MVs stream via official YouTube embeds from IVE and Starship Entertainment channels. Original and Romanized lyrics are referenced from AZLyrics.",
   },
   {
     id: "account",
-    question: "Do I need to create an account to save my Favorites and Era Theme?",
+    question: "Do I need an account to save Favorites and Era Themes?",
     answer:
-      "No sign-up is needed! Your Favorites, chosen album theme, and playback preferences are saved automatically on your device and synced via an anonymous session.",
+      "No sign-up is needed. Your Favorites, theme, and playback settings save automatically on your device via an anonymous session.",
   },
   {
     id: "lyrics-sync",
-    question: "Why aren't the lyrics synchronized line-by-line with the song?",
+    question: "Why aren't lyrics synchronized line-by-line?",
     answer:
-      "Lyrics are currently presented as clean, scrollable Original and Romanized glassmorphism sheets (with fullscreen expand) rather than time-synced karaoke lines.",
+      "Lyrics are presented as clean, scrollable Original and Romanized sheets (with fullscreen expand) rather than time-synced karaoke lines.",
   },
   {
     id: "privacy-ads",
     question: "Does this app collect personal data or show ads?",
     answer:
-      "Never. The app has zero ads, zero paywalls, and never asks fan users for emails, names, phone numbers, or locations. Only your anonymous preferences (favorites, theme, and playback settings) are saved.",
+      "Never. Zero ads, zero paywalls, and no personal info collected — only anonymous app preferences are stored.",
   },
   {
     id: "takedown",
-    question: "How do I report a bug, lyric correction, or copyright takedown request?",
+    question: "How do I report a bug, lyric fix, or takedown request?",
     answer:
-      "Email Nadzz677 directly at nadzhaa254@gmail.com. Bug reports, lyric fixes, and any copyright or attribution requests from rightful owners are reviewed and handled promptly.",
+      "Email Nadzz677 at nadzhaa254@gmail.com. Bug reports, lyric corrections, and rights-holder requests are reviewed promptly.",
   },
 ];
