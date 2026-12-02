@@ -190,10 +190,12 @@ interface PlayerContextValue {
   isPlaying: boolean;
   progress: number; // seconds
   effectiveDuration: number;
+  queue: string[];
   shuffle: boolean;
   repeat: RepeatMode;
   expanded: boolean;
   playTrack: (trackId: string, queue?: string[]) => void;
+  playShuffled: (trackIds: string[]) => void;
   toggle: () => void;
   next: () => void;
   previous: () => void;
@@ -662,6 +664,23 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
     }
   }, [clearSeekLock]);
 
+  const playShuffled = useCallback(
+    (trackIds: string[]) => {
+      if (trackIds.length === 0) return;
+      setShuffle(true);
+      try {
+        window.localStorage.setItem(SHUFFLE_KEY, "true");
+      } catch {
+        /* ignore */
+      }
+      const pick = trackIds[Math.floor(Math.random() * trackIds.length)] ?? trackIds[0];
+      if (pick) {
+        playTrack(pick, trackIds);
+      }
+    },
+    [playTrack],
+  );
+
   // ---------------------------------------------------------------------------
   // LAZY YOUTUBE PLAYER INITIALIZATION (only loads IFrame API once YouTube playback is needed)
   // ---------------------------------------------------------------------------
@@ -1088,10 +1107,12 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
       currentTrack,
       isPlaying,
       effectiveDuration,
+      queue,
       shuffle,
       repeat,
       expanded,
       playTrack,
+      playShuffled,
       toggle,
       next,
       previous,
@@ -1105,10 +1126,12 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
       currentTrack,
       isPlaying,
       effectiveDuration,
+      queue,
       shuffle,
       repeat,
       expanded,
       playTrack,
+      playShuffled,
       toggle,
       next,
       previous,

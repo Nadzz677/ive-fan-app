@@ -4,6 +4,7 @@ import {
   FileText,
   Film,
   Languages,
+  ListMusic,
   Maximize2,
   Pause,
   Play,
@@ -14,16 +15,20 @@ import {
   SkipForward,
   Sparkles,
   Square,
+  X,
 } from "lucide-react";
 import { trackDuration } from "@/data/albums";
 import { useCatalog } from "@/lib/catalog";
 import { formatDuration } from "@/lib/format";
+import { triggerHaptic } from "@/lib/haptics";
 import { extractYouTubeId } from "@/lib/media-urls";
 import { usePlayerControls, usePlayerProgress } from "@/lib/player";
+import { sanitizeHttpsUrl } from "@/lib/url-security";
 import { cn } from "@/lib/utils";
 import { ArtworkImage } from "./ArtworkImage";
-import { FavoriteButton } from "./FavoriteButton";
 import { CurvedProgress } from "./CurvedProgress";
+import { EqualizerBars } from "./EqualizerBars";
+import { FavoriteButton } from "./FavoriteButton";
 
 const DISMISS_THRESHOLD = 110;
 
@@ -58,9 +63,11 @@ export function ExpandedPlayer() {
   const {
     currentTrack,
     isPlaying,
+    queue,
     shuffle,
     repeat,
     expanded,
+    playTrack,
     toggle,
     next,
     previous,
@@ -74,10 +81,12 @@ export function ExpandedPlayer() {
   const [drag, setDrag] = useState(0);
   const [lyricLang, setLyricLang] = useState<"original" | "romanized">("original");
   const [lyricsFullscreen, setLyricsFullscreen] = useState(false);
+  const [queueOpen, setQueueOpen] = useState(false);
   const [showMvVideo, setShowMvVideo] = useState(false);
   // Post-close shield prevents touch release / synthesized click from hitting background cards while closing
   const [closingShield, setClosingShield] = useState(false);
   const startY = useRef<number | null>(null);
+  const dragStartAtRef = useRef<number>(0);
   const lastCloseAtRef = useRef<number>(0);
   const closingShieldTimerRef = useRef<number | null>(null);
 
@@ -93,6 +102,7 @@ export function ExpandedPlayer() {
     if (!expanded) {
       setDrag(0);
       setLyricsFullscreen(false);
+      setQueueOpen(false);
       setShowMvVideo(false);
     }
   }, [expanded]);
@@ -101,18 +111,26 @@ export function ExpandedPlayer() {
     setShowMvVideo(false);
   }, [currentTrack?.id]);
 
-  // Allow Android hardware Back button to exit Fullscreen Lyrics back into Expanded Player
+  // Allow Android hardware Back button to close Queue, exit Fullscreen Lyrics, or minimize player
   useEffect(() => {
-    if (!expanded || !lyricsFullscreen) return;
+    if (!expanded) return;
     const handleBack = (e: Event) => {
       e.preventDefault();
-      setLyricsFullscreen(false);
+      if (queueOpen) {
+        setQueueOpen(false);
+        return;
+      }
+      if (lyricsFullscreen) {
+        setLyricsFullscreen(false);
+        return;
+      }
+      setExpanded(false);
     };
     window.addEventListener("ive:android-back", handleBack);
     return () => window.removeEventListener("ive:android-back", handleBack);
-  }, [expanded, lyricsFullscreen]);
+  }, [expanded, lyricsFullscreen, queueOpen, setExpanded]);
 
-  const { getAlbum, getTrackArtwork } = useCatalog();
+  const { getAlbum, getTrack, getTrackArtwork } = useCatalog();
 
   const originalLyrics = currentTrack?.lyricsKorean?.trim() ?? "";
   const romanizedLyrics = currentTrack?.lyricsRomanized?.trim() ?? "";
@@ -137,6 +155,21 @@ export function ExpandedPlayer() {
   );
   const previewLines = useMemo(() => nonEmptyLyricLines.slice(0, 6), [nonEmptyLyricLines]);
 
+  const safeBackdropUrl = useMemo(() => {
+    if (!expanded || !currentTrack) return null;
+    return sanitizeHttpsUrl(getTrackArtwork(currentTrack), { allowRelative: true });
+  }, [expanded, currentTrack, getTrackArtwork]);
+
+  const upNextTracks = useMemo(() => {
+    if (!currentTrack || queue.length === 0) return [];
+    const idx = queue.indexOf(currentTrack.id);
+    const orderedIds = idx === -1 ? queue : [...queue.slice(idx + 1), ...queue.slice(0, idx)];
+    return orderedIds
+      .slice(0, 25)
+      .map((id) => getTrack(id))
+      .filter((t): t is NonNullable<typeof t> => Boolean(t));
+  }, [currentTrack, queue, getTrack]);
+
   if (!currentTrack) return null;
 
   const album = getAlbum(currentTrack.albumId);
@@ -154,6 +187,7 @@ export function ExpandedPlayer() {
     setClosingShield(true);
     setDrag(0);
     setLyricsFullscreen(false);
+    setQueueOpen(false);
     setExpanded(false);
     if (closingShieldTimerRef.current !== null) {
       window.clearTimeout(closingShieldTimerRef.current);
@@ -165,16 +199,17 @@ export function ExpandedPlayer() {
   };
 
   const onPointerDown = (e: React.PointerEvent) => {
-    if (!expanded || lyricsFullscreen) return;
+    if (!expanded || lyricsFullscreen || queueOpen) return;
     if ((e.target as HTMLElement).closest("button, a, input, [role='button']")) {
       return;
     }
     startY.current = e.clientY;
+    dragStartAtRef.current = performance.now();
     e.currentTarget.setPointerCapture?.(e.pointerId);
   };
 
   const onPointerMove = (e: React.PointerEvent) => {
-    if (!expanded || lyricsFullscreen || startY.current === null) return;
+    if (!expanded || lyricsFullscreen || queueOpen || startY.current === null) return;
     const delta = e.clientY - startY.current;
     setDrag(delta > 0 ? delta : 0);
   };
@@ -182,8 +217,14 @@ export function ExpandedPlayer() {
   const onPointerUp = () => {
     if (startY.current === null) return;
     startY.current = null;
-    if (drag > DISMISS_THRESHOLD) close();
-    else setDrag(0);
+    const elapsedMs = Math.max(1, performance.now() - dragStartAtRef.current);
+    const velocity = drag / elapsedMs;
+    if (drag > DISMISS_THRESHOLD || (drag > 35 && velocity > 0.55)) {
+      triggerHaptic("light");
+      close();
+    } else {
+      setDrag(0);
+    }
   };
 
   const dragging = startY.current !== null;
@@ -212,6 +253,19 @@ export function ExpandedPlayer() {
         className="relative h-full w-full overflow-hidden overscroll-contain will-change-transform"
       >
         <div className="stage-gradient absolute inset-0" aria-hidden="true" />
+        {safeBackdropUrl && (
+          <img
+            src={safeBackdropUrl}
+            alt=""
+            aria-hidden="true"
+            referrerPolicy="no-referrer"
+            className="pointer-events-none absolute inset-0 h-full w-full scale-125 object-cover opacity-25 blur-3xl saturate-150 transition-opacity duration-700"
+          />
+        )}
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-0 bg-gradient-to-b from-background/40 via-background/60 to-background/90"
+        />
 
         {/* MAIN SCROLLABLE EXPANDED PLAYER BODY */}
         <div className="relative flex h-full flex-col overflow-y-auto overscroll-contain px-5 pt-[calc(var(--safe-top)+0.75rem)] pb-10 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
@@ -335,7 +389,10 @@ export function ExpandedPlayer() {
             >
               <button
                 type="button"
-                onClick={toggleShuffle}
+                onClick={() => {
+                  triggerHaptic("light");
+                  toggleShuffle();
+                }}
                 aria-label="Shuffle"
                 aria-pressed={shuffle}
                 className={cn(
@@ -353,7 +410,10 @@ export function ExpandedPlayer() {
 
               <button
                 type="button"
-                onClick={previous}
+                onClick={() => {
+                  triggerHaptic("light");
+                  previous();
+                }}
                 aria-label="Previous track"
                 className="press grid h-11 w-11 place-items-center rounded-full border border-white/12 bg-white/[0.07] text-foreground shadow-sm transition-all hover:bg-white/[0.14] hover:text-primary"
               >
@@ -365,6 +425,7 @@ export function ExpandedPlayer() {
                 onClick={(e) => {
                   e.stopPropagation();
                   if (Date.now() - lastCloseAtRef.current < 350) return;
+                  triggerHaptic("light");
                   toggle();
                 }}
                 aria-label={isPlaying ? "Pause" : "Play"}
@@ -388,7 +449,10 @@ export function ExpandedPlayer() {
 
               <button
                 type="button"
-                onClick={next}
+                onClick={() => {
+                  triggerHaptic("light");
+                  next();
+                }}
                 aria-label="Next track"
                 className="press grid h-11 w-11 place-items-center rounded-full border border-white/12 bg-white/[0.07] text-foreground shadow-sm transition-all hover:bg-white/[0.14] hover:text-primary"
               >
@@ -397,7 +461,10 @@ export function ExpandedPlayer() {
 
               <button
                 type="button"
-                onClick={cycleRepeat}
+                onClick={() => {
+                  triggerHaptic("light");
+                  cycleRepeat();
+                }}
                 aria-label={`Repeat: ${repeat}`}
                 className={cn(
                   "press relative grid h-10 w-10 place-items-center rounded-full border transition-all",
@@ -640,23 +707,137 @@ export function ExpandedPlayer() {
               </div>
             </div>
 
-            {/* 6. End Session Button */}
-            <button
-              type="button"
-              onPointerDown={(e) => e.stopPropagation()}
-              onClick={(e) => {
-                e.stopPropagation();
-                stopListening();
-              }}
-              className="press mt-5 inline-flex w-full items-center justify-center gap-2 rounded-2xl border border-glass-border bg-glass/40 py-2.5 text-xs font-semibold uppercase tracking-[0.18em] text-muted-foreground transition-colors hover:text-foreground"
-            >
-              <Square size={13} /> End session
-            </button>
-            <p className="mt-1.5 text-center text-[10px] text-muted-foreground">
+            {/* 6. Up Next Queue & End Session Row */}
+            <div className="mt-5 grid grid-cols-2 gap-2.5">
+              <button
+                type="button"
+                onPointerDown={(e) => e.stopPropagation()}
+                onClick={(e) => {
+                  e.stopPropagation();
+                  triggerHaptic("light");
+                  setQueueOpen(true);
+                }}
+                className="press inline-flex items-center justify-center gap-2 rounded-2xl border border-white/15 bg-white/[0.06] py-2.5 text-xs font-semibold uppercase tracking-[0.16em] text-foreground backdrop-blur-md transition-colors hover:bg-white/[0.12]"
+              >
+                <ListMusic size={14} className="text-primary" /> Up Next ({upNextTracks.length})
+              </button>
+
+              <button
+                type="button"
+                onPointerDown={(e) => e.stopPropagation()}
+                onClick={(e) => {
+                  e.stopPropagation();
+                  triggerHaptic("light");
+                  stopListening();
+                }}
+                className="press inline-flex items-center justify-center gap-2 rounded-2xl border border-glass-border bg-glass/40 py-2.5 text-xs font-semibold uppercase tracking-[0.16em] text-muted-foreground transition-colors hover:text-foreground"
+              >
+                <Square size={13} /> End session
+              </button>
+            </div>
+            <p className="mt-2 text-center text-[10px] text-muted-foreground">
               Swipe down or tap top arrow to minimize · playback continues
             </p>
           </div>
         </div>
+
+        {/* UP NEXT QUEUE SHEET */}
+        {queueOpen && (
+          <div
+            role="dialog"
+            aria-label="Up Next queue"
+            onPointerDown={(e) => e.stopPropagation()}
+            className="absolute inset-0 z-30 flex flex-col bg-background/85 backdrop-blur-3xl animate-in fade-in duration-200"
+          >
+            <div className="flex shrink-0 items-center justify-between border-b border-white/10 px-5 pb-3 pt-[calc(var(--safe-top)+0.75rem)]">
+              <div>
+                <p className="font-mono text-[9.5px] uppercase tracking-[0.22em] text-primary">
+                  Playing Queue
+                </p>
+                <h3 className="font-editorial text-xl font-semibold text-foreground">Up Next</h3>
+              </div>
+              <button
+                type="button"
+                onClick={() => setQueueOpen(false)}
+                aria-label="Close Up Next queue"
+                className="press grid h-9 w-9 place-items-center rounded-full border border-white/15 bg-white/10 text-foreground backdrop-blur-md"
+              >
+                <X size={16} />
+              </button>
+            </div>
+
+            <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 py-4 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+              <p className="mb-2 px-1 font-mono text-[9.5px] uppercase tracking-[0.2em] text-muted-foreground">
+                Now Playing
+              </p>
+              <div className="mb-5 flex items-center gap-3 rounded-2xl border border-primary/35 bg-primary/12 p-2.5">
+                <div className="h-11 w-11 shrink-0 overflow-hidden rounded-xl border border-white/15 bg-surface">
+                  <ArtworkImage
+                    src={getTrackArtwork(currentTrack)}
+                    alt={currentTrack.title}
+                    kind="song"
+                    width={88}
+                    height={88}
+                  />
+                </div>
+                <div className="min-w-0 flex-1">
+                  <p className="truncate text-sm font-semibold text-primary">
+                    {currentTrack.title}
+                  </p>
+                  <p className="truncate text-[11px] text-muted-foreground">
+                    {currentTrack.artist ?? "IVE"} · {album?.title}
+                  </p>
+                </div>
+                <EqualizerBars active={isPlaying} className="mr-1 text-primary" />
+              </div>
+
+              {upNextTracks.length > 0 && (
+                <>
+                  <p className="mb-2 px-1 font-mono text-[9.5px] uppercase tracking-[0.2em] text-muted-foreground">
+                    Next In Queue · {upNextTracks.length}
+                  </p>
+                  <div className="space-y-1.5">
+                    {upNextTracks.map((track) => {
+                      const trackAlbum = getAlbum(track.albumId);
+                      return (
+                        <button
+                          key={track.id}
+                          type="button"
+                          onClick={() => {
+                            triggerHaptic("light");
+                            playTrack(track.id, queue);
+                          }}
+                          className="press flex w-full items-center gap-3 rounded-2xl border border-white/[0.07] bg-white/[0.03] p-2.5 text-left transition-colors hover:bg-white/[0.08]"
+                        >
+                          <div className="h-10 w-10 shrink-0 overflow-hidden rounded-lg border border-white/10 bg-surface">
+                            <ArtworkImage
+                              src={getTrackArtwork(track)}
+                              alt={track.title}
+                              kind="song"
+                              width={80}
+                              height={80}
+                            />
+                          </div>
+                          <div className="min-w-0 flex-1">
+                            <p className="truncate text-[13px] font-semibold text-foreground">
+                              {track.title}
+                            </p>
+                            <p className="truncate text-[11px] text-muted-foreground">
+                              {track.artist ?? "IVE"} · {trackAlbum?.title ?? "IVE Archive"}
+                            </p>
+                          </div>
+                          <span className="shrink-0 font-mono text-[10px] tabular-nums text-muted-foreground">
+                            {formatDuration(trackDuration(track))}
+                          </span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </>
+              )}
+            </div>
+          </div>
+        )}
 
         {/* ===================================================================== */}
         {/* FULLSCREEN GLASSMORPHIC SPOTIFY LYRICS OVERLAY (00:05–00:13 in video) */}

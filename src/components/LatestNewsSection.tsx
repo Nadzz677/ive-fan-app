@@ -30,7 +30,7 @@ export function LatestNewsSection() {
           <article
             key={item.id}
             onClick={() => setSelectedNews(item)}
-            className="press group w-[78vw] max-w-[300px] shrink-0 snap-start cursor-pointer overflow-hidden rounded-2xl border border-glass-border bg-surface/80 shadow-[var(--shadow-card)] transition-colors hover:border-primary/40"
+            className="press group w-[78vw] max-w-[300px] shrink-0 snap-start cursor-pointer overflow-hidden rounded-2xl border border-white/12 bg-surface/80 shadow-[var(--shadow-card)] backdrop-blur-md transition-colors hover:border-primary/40"
           >
             <div className="relative aspect-[16/10] w-full overflow-hidden bg-surface">
               <ArtworkImage

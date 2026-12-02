@@ -104,6 +104,15 @@ function WelcomeTourOverlay() {
   }, [albums]);
 
   useEffect(() => {
+    if (typeof document === "undefined") return;
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    return () => {
+      document.body.style.overflow = prevOverflow;
+    };
+  }, []);
+
+  useEffect(() => {
     if (slide === 0) return;
     let frameId = 0;
     const startTime = performance.now();
@@ -159,7 +168,7 @@ function WelcomeTourOverlay() {
     <div
       onTouchStart={handleTouchStart}
       onTouchEnd={handleTouchEnd}
-      className="stage-gradient relative flex min-h-screen flex-col justify-between overflow-hidden px-6 pt-[calc(var(--safe-top)+1rem)] pb-10"
+      className="stage-gradient fixed inset-0 z-[100] flex flex-col justify-between overflow-y-auto overscroll-contain px-6 pt-[calc(var(--safe-top)+1rem)] pb-10"
     >
       {/* Top Bar: Only right-aligned Skip button */}
       <div className="mx-auto flex w-full max-w-md items-center justify-end">

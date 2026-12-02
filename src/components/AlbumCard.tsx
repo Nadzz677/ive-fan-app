@@ -7,20 +7,17 @@ import { FavoriteButton } from "./FavoriteButton";
 
 interface AlbumCardProps {
   album: Album;
-  variant?: "grid" | "rail";
   priority?: boolean;
 }
 
-export function AlbumCard({ album, variant = "grid", priority = false }: AlbumCardProps) {
-  const isRail = variant === "rail";
-
+export function AlbumCard({ album, priority = false }: AlbumCardProps) {
   return (
     <Link
       to="/discography/$albumId"
       params={{ albumId: album.id }}
-      className={`press group block ${isRail ? "w-40 shrink-0 snap-start" : "cv-grid-card"}`}
+      className="press group block cv-grid-card"
     >
-      <div className="relative aspect-square w-full overflow-hidden rounded-2xl border border-glass-border bg-surface shadow-[var(--shadow-card)]">
+      <div className="relative aspect-square w-full overflow-hidden rounded-2xl border border-white/12 bg-surface shadow-[var(--shadow-card)]">
         <ArtworkImage
           src={album.cover}
           alt={`${album.title} album artwork`}

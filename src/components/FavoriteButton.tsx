@@ -1,5 +1,6 @@
 import { Heart } from "lucide-react";
 import { useFavorites } from "@/lib/favorites";
+import { triggerHaptic } from "@/lib/haptics";
 import type { FavoriteKind } from "@/types";
 import { cn } from "@/lib/utils";
 
@@ -31,10 +32,11 @@ export function FavoriteButton({ kind, id, size = "md", className, label }: Favo
       onClick={(e) => {
         e.preventDefault();
         e.stopPropagation();
+        triggerHaptic("light");
         toggleFavorite(kind, id);
       }}
       className={cn(
-        "press grid shrink-0 place-items-center rounded-full border border-glass-border",
+        "press grid shrink-0 place-items-center rounded-full border border-glass-border transition-colors",
         s.box,
         active
           ? "bg-accent/20 text-accent"
@@ -44,7 +46,10 @@ export function FavoriteButton({ kind, id, size = "md", className, label }: Favo
     >
       <Heart
         size={s.icon}
-        className={cn("transition-transform duration-300", active && "scale-110 fill-current")}
+        className={cn(
+          "transition-transform duration-300 ease-[cubic-bezier(0.34,1.56,0.64,1)]",
+          active ? "scale-115 fill-current" : "scale-100",
+        )}
       />
     </button>
   );

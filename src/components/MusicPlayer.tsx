@@ -3,6 +3,7 @@ import { useRouterState } from "@tanstack/react-router";
 import { Pause, Play, SkipForward } from "lucide-react";
 import { trackDuration } from "@/data/albums";
 import { useCatalog } from "@/lib/catalog";
+import { triggerHaptic } from "@/lib/haptics";
 import { usePlayerControls, usePlayerProgress } from "@/lib/player";
 import { STUDIO_ROUTE_PATH } from "@/lib/studio-route";
 import { cn } from "@/lib/utils";
@@ -199,6 +200,7 @@ export function MusicPlayer() {
               onClick={(e) => {
                 e.stopPropagation();
                 if (expanded || Date.now() - lastExpandToggleRef.current < 320) return;
+                triggerHaptic("light");
                 toggle();
               }}
               className="press grid h-9 w-9 place-items-center rounded-full border border-white/15 bg-white/12 text-foreground shadow-sm backdrop-blur-md transition-colors hover:bg-white/20 hover:text-primary"
@@ -216,6 +218,7 @@ export function MusicPlayer() {
               onPointerDown={(e) => e.stopPropagation()}
               onClick={(e) => {
                 e.stopPropagation();
+                triggerHaptic("light");
                 next();
               }}
               className="press grid h-8 w-8 place-items-center rounded-full text-muted-foreground transition-colors hover:text-foreground"

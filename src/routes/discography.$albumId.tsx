@@ -1,5 +1,6 @@
 import { createFileRoute, notFound } from "@tanstack/react-router";
-import { Pause, Play } from "lucide-react";
+import { useEffect, useState } from "react";
+import { Pause, Play, Shuffle } from "lucide-react";
 import { albumTrackCount, getAlbum, hasPartialTracklist } from "@/data/albums";
 import { useCatalog } from "@/lib/catalog";
 import { formatDuration, formatReleaseDate } from "@/lib/format";
@@ -33,11 +34,61 @@ function AlbumDetail() {
   const album = getLiveAlbumById(albumId);
   if (!album) throw notFound();
   const tracks = getAlbumTracks(album.id);
-  const { playTrack, currentTrack, isPlaying, toggle } = usePlayerControls();
+  const { playTrack, playShuffled, currentTrack, isPlaying, toggle } = usePlayerControls();
   const queue = tracks.map((t) => t.id);
+
+  const [showStickyHeader, setShowStickyHeader] = useState(false);
+
+  useEffect(() => {
+    const onScroll = () => {
+      const next = window.scrollY > 240;
+      setShowStickyHeader((prev) => (prev === next ? prev : next));
+    };
+    window.addEventListener("scroll", onScroll, { passive: true });
+    return () => window.removeEventListener("scroll", onScroll);
+  }, []);
+
+  const isPlayingFromAlbum = Boolean(currentTrack && queue.includes(currentTrack.id));
 
   return (
     <div className="pb-10">
+      {/* Collapsing Sticky Header */}
+      <header
+        aria-hidden={!showStickyHeader}
+        className={cn(
+          "fixed inset-x-0 top-0 z-30 border-b border-white/10 bg-background/80 backdrop-blur-xl transition-all duration-200",
+          showStickyHeader
+            ? "pointer-events-auto translate-y-0 opacity-100"
+            : "pointer-events-none -translate-y-2 opacity-0",
+        )}
+      >
+        <div className="mx-auto flex max-w-3xl items-center justify-between gap-3 px-5 pb-3 pt-[calc(var(--safe-top)+0.6rem)]">
+          <BackLink to="/discography" label="Archive" />
+          <span className="truncate font-editorial text-lg font-semibold text-foreground">
+            {album.title}
+          </span>
+          {queue.length > 0 ? (
+            <button
+              type="button"
+              onClick={() => {
+                if (isPlayingFromAlbum) toggle();
+                else if (queue[0]) playTrack(queue[0], queue);
+              }}
+              aria-label={isPlayingFromAlbum && isPlaying ? "Pause album" : "Play album"}
+              className="press grid h-9 w-9 shrink-0 place-items-center rounded-full bg-primary text-primary-foreground shadow-sm"
+            >
+              {isPlayingFromAlbum && isPlaying ? (
+                <Pause size={15} className="fill-current" />
+              ) : (
+                <Play size={15} className="ml-0.5 fill-current" />
+              )}
+            </button>
+          ) : (
+            <span className="w-9 shrink-0" />
+          )}
+        </div>
+      </header>
+
       <div className="relative px-5 pt-[calc(var(--safe-top)+0.75rem)]">
         <BackLink to="/discography" label="Archive" />
 
@@ -70,17 +121,37 @@ function AlbumDetail() {
             {album.description}
           </p>
 
-          <div className="mt-5 flex items-center gap-2.5">
+          <div className="mt-5 flex flex-wrap items-center justify-center gap-2.5">
             {queue.length > 0 && (
-              <button
-                type="button"
-                onClick={() => {
-                  if (queue[0]) playTrack(queue[0], queue);
-                }}
-                className="press inline-flex items-center gap-2 rounded-full bg-primary px-6 py-2.5 text-xs font-semibold tracking-wide text-primary-foreground glow"
-              >
-                <Play size={14} className="fill-current" /> Play Album
-              </button>
+              <>
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (isPlayingFromAlbum) toggle();
+                    else if (queue[0]) playTrack(queue[0], queue);
+                  }}
+                  className="press inline-flex items-center gap-2 rounded-full bg-primary px-6 py-2.5 text-xs font-semibold tracking-wide text-primary-foreground glow"
+                >
+                  {isPlayingFromAlbum && isPlaying ? (
+                    <>
+                      <Pause size={14} className="fill-current" /> Pause
+                    </>
+                  ) : (
+                    <>
+                      <Play size={14} className="fill-current" /> Play
+                    </>
+                  )}
+                </button>
+                {queue.length > 1 && (
+                  <button
+                    type="button"
+                    onClick={() => playShuffled(queue)}
+                    className="press inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/[0.08] px-5 py-2.5 text-xs font-semibold tracking-wide text-foreground backdrop-blur-md transition-colors hover:bg-white/[0.14]"
+                  >
+                    <Shuffle size={14} className="text-primary" /> Shuffle
+                  </button>
+                )}
+              </>
             )}
             <FavoriteButton kind="album" id={album.id} size="md" />
           </div>

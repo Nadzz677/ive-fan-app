@@ -171,11 +171,11 @@ function SettingsPage() {
         </div>
       </section>
 
-      {/* Playback (Hairline Grouped) */}
+      {/* Playback */}
       <section className="mt-9">
         <SectionHeader eyebrow="PLAYER ENGINE" title="Playback" />
         <div className="px-5">
-          <div className="editorial-rule divide-y divide-white/[0.08] border-y">
+          <div className="divide-y divide-white/[0.08] overflow-hidden rounded-2xl border border-white/12 bg-white/[0.03] px-4 backdrop-blur-md">
             <ToggleRow
               label="Autoplay"
               description="Continue to the next song in the queue automatically."
@@ -192,11 +192,11 @@ function SettingsPage() {
         </div>
       </section>
 
-      {/* Welcome Tour (Hairline Grouped) */}
+      {/* Welcome Tour */}
       <section className="mt-9">
         <SectionHeader eyebrow="EXPERIENCE" title="Onboarding" />
         <div className="px-5">
-          <div className="editorial-rule border-y">
+          <div className="overflow-hidden rounded-2xl border border-white/12 bg-white/[0.03] px-4 backdrop-blur-md">
             <button
               type="button"
               onClick={() => {

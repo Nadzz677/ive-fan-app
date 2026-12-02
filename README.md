@@ -30,16 +30,17 @@
 
 ## What's New (Latest Updates)
 
+- **Flagship Mobile UI & Tour Replay Fix:** Added collapsing frosted-glass sticky headers & subtle portrait parallax on Member/Album pages, interactive **3D Holographic Photocard** inspection, **Play + Shuffle** album bar & **Up Next** queue sheet, dynamic blurred artwork backdrop in the Expanded Player, velocity swipe-to-dismiss + micro-haptics, and fixed the Welcome Tour replay overlay positioning.
 - **Refined Mini-Player:** Redesigned the docked mini-player with a softer rounded-glass card, cleaner 2-line track title and `IVE • Album` hierarchy, and 3 uncluttered controls (Favorite, circular glass Play/Pause, Next).
-- **Members, Player & Header Polish:** Decluttered member cards and profiles (removed `NO.` badges and card-corner favorite buttons, scaled member names so **Jang Wonyoung** fits cleanly), eliminated the `0:00` white glow dot on the curved progress bar, removed the duplicate fullscreen lyrics minimize button, and refined page header sizing.
-- **Deep Performance & Bundle Optimization:** Added a root O(1) `CatalogProvider`, multiplexed user Firestore listeners, isolated 220ms progress ticks, split admin-only `firebase/storage` & `audit-log` out of the fan bundle, and added mobile vendor chunking.
-- **Security & Reliability Hardening:** Hardened URL/SSRF validation, CSP headers, `firestore.rules`, Android WebView bridge (`WebViewCompat.addWebMessageListener`), GitHub Actions CI permissions, and Admin Console auth/data integrity.
+- **Members, Player & Header Polish:** Decluttered member cards and profiles, eliminated the `0:00` white glow dot on the curved progress bar, removed the duplicate fullscreen lyrics minimize button, and refined page header sizing.
+- **Deep Performance & Security Hardening:** Added a root O(1) `CatalogProvider`, multiplexed user listeners, mobile vendor chunking, hardened URL/SSRF validation, CSP headers, `firestore.rules`, Android WebView bridge, and Admin Console auth/data integrity.
 
 <details>
 <summary><strong>Changelog History</strong> — View brief summaries of past updates</summary>
 
 <br />
 
+- **Dec 2, 2026 — Flagship Mobile UI & Welcome Tour Fix:** Added collapsing sticky headers, 3D touch-tilt holo Photocard viewer, Album Play/Shuffle & Up Next queue drawer, dynamic Now-Playing artwork backdrop, velocity swipe-to-dismiss + micro-haptics, unified glass card styling, and fixed Welcome Tour replay overlay positioning.
 - **Dec 1, 2026 — Refined Mini-Player:** Streamlined the docked mini-player with a cleaner 2-line layout and 3 focused controls (Favorite, circular glass Play/Pause, Next).
 - **Dec 1, 2026 — Members, Player & Header Polish:** Removed `NO.` badges and corner favorite buttons from member cards/profiles, sized down member names to prevent truncation, fixed the `0:00` progress bar white-glow artifact, kept a single minimize button in fullscreen lyrics, and scaled down page headers.
 - **Dec 1, 2026 — Full Audit, Performance & Security Hardening:** Eliminated re-render storms (`CatalogProvider`, isolated progress scrubbers, multiplexed user listener), split admin uploads & vendor chunks out of the fan bundle, hardened URL/CSP/Firestore/Android bridge/CI security, fixed Admin Console auth & catalog data-integrity bugs, and cleaned dead code to 0 ESLint warnings.
