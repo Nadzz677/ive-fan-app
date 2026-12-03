@@ -52,11 +52,21 @@
 
 </details>
 
+---
+
+## App Showcase
+
 <div align="center">
 
-|                                       Home & Era Showcase                                       |                                          Full Player · Official MV & Lyrics                                          |
-| :---------------------------------------------------------------------------------------------: | :------------------------------------------------------------------------------------------------------------------: |
-| <img src="docs/screenshots/home-preview.jpg" alt="IVE: Dive Archive Home Screen" width="290" /> | <img src="docs/screenshots/player-mv-preview.jpg" alt="IVE: Dive Archive Official MV & Lyrics Player" width="290" /> |
+|                                  Your Ultimate IVE Fan Archive                                   |                                    Meet All Six Members Up Close                                    |                                   Every Era, Organized by Year                                    |                                   Stream Every Era & B-Side                                   |
+| :----------------------------------------------------------------------------------------------: | :-------------------------------------------------------------------------------------------------: | :-----------------------------------------------------------------------------------------------: | :-------------------------------------------------------------------------------------------: |
+| <img src="docs/screenshots/showcase-home.jpg" alt="Your ultimate IVE fan archive" width="205" /> | <img src="docs/screenshots/showcase-members.jpg" alt="Meet all six members up close" width="205" /> | <img src="docs/screenshots/showcase-albums.jpg" alt="Every era, organized by year" width="205" /> | <img src="docs/screenshots/showcase-music.jpg" alt="Stream every era & B-side" width="205" /> |
+
+<br />
+
+|                                   Immersive Player & Sleek Controls                                    |                                     Official MVs & Bilingual Lyrics                                     |                                   12 Living Album Era Themes                                    |
+| :----------------------------------------------------------------------------------------------------: | :-----------------------------------------------------------------------------------------------------: | :---------------------------------------------------------------------------------------------: |
+| <img src="docs/screenshots/showcase-player.jpg" alt="Immersive player & sleek controls" width="225" /> | <img src="docs/screenshots/showcase-mv-lyrics.jpg" alt="Official MVs & bilingual lyrics" width="225" /> | <img src="docs/screenshots/showcase-themes.jpg" alt="12 living album era themes" width="225" /> |
 
 </div>
 
