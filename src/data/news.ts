@@ -3,73 +3,91 @@ import { getNewsImage } from "@/data/imageAssets";
 
 export const newsItems: NewsItem[] = [
   {
-    id: "ive-empathy-release",
+    id: "renegade-pubg-collab",
     category: "Release",
-    title: "IVE 3rd Mini Album 'IVE EMPATHY' Released",
-    date: "2025-02-03",
+    title: "IVE × PUBG 'THE SQUAD' Single 'RENEGADE' Out Now",
+    date: "2026-12-02",
     summary:
-      "IVE returns with their 3rd mini album led by the title track 'REBEL HEART' and 'ATTITUDE', exploring mature confidence and empathy.",
+      "IVE teams up with PUBG for the global collaboration project 'THE SQUAD', dropping the high-energy single 'RENEGADE' ahead of its PUBG UNITED 2026 live debut in Istanbul.",
     details: [
-      "Led by double title tracks 'REBEL HEART' and 'ATTITUDE'.",
-      "Features dynamic visual storytelling with high-contrast crimson and metallic aesthetics.",
-      "Available across streaming platforms with dedicated fan archive tracks.",
+      "Released globally on December 2, 2026 alongside the official 'THE SQUAD | IVE - Renegade' Music Video.",
+      "Rolls out in-game across PUBG PC (Dec 2), PUBG Mobile (Dec 7), and Console (Dec 10).",
+      "Set for its first live stage at the PUBG UNITED 2026 Opening Ceremony in Istanbul on December 11.",
     ],
     get image() {
-      return getNewsImage("ive-empathy-release");
+      return getNewsImage("renegade-pubg-collab");
+    },
+    tag: "Collab",
+  },
+  {
+    id: "mma-2026-5-wins",
+    category: "Official",
+    title: "IVE Sweeps 5 Trophies Including Song of the Year at MMA 2026",
+    date: "2026-11-15",
+    summary:
+      "IVE dominated the 2026 Melon Music Awards at Gocheok Sky Dome with 5 wins—claiming the Daesang for Best Song of the Year with 'BANG BANG'.",
+    details: [
+      "Won Best Song of the Year (Daesang) and Best Music Video of the Year for 'BANG BANG'.",
+      "Also took home TOP10, Global TOP10, and Best Group (Female) trophies.",
+      "Delivered a special Day 2 medley featuring 'Dear. Cupid', 'BANG BANG', and 'Looks Can Kill'.",
+    ],
+    get image() {
+      return getNewsImage("mma-2026-5-wins");
+    },
+    tag: "Awards",
+  },
+  {
+    id: "looks-can-kill-release",
+    category: "Release",
+    title: "5th Mini Album 'Looks Can Kill' & Girl Hero Concept Released",
+    date: "2026-10-26",
+    summary:
+      "IVE returns with their 5th Korean EP 'Looks Can Kill', unveiling a bold 'Girl Hero' alter-ego concept with Rei contributing to the title track's rap-making.",
+    details: [
+      "Title track 'Looks Can Kill' blends energetic electronic dance-pop with gritty basslines and dynamic drums.",
+      "6-track EP featuring 'Mirror Mirror', 'SNAKESKIN', 'CRUMBS', 'Girls Girls Girls', and 'Glow Motion'.",
+      "Concept teasers reimagined the six members as color-coded heroes across Seoul landmarks.",
+    ],
+    get image() {
+      return getNewsImage("looks-can-kill-release");
     },
     tag: "Comeback",
-    albumId: "ive-empathy",
+    albumId: "looks-can-kill",
   },
   {
-    id: "world-tour-encore",
+    id: "show-what-i-am-tour",
     category: "Tour & Live",
-    title: "1st World Tour 'SHOW WHAT I HAVE' Global Finale",
-    date: "2024-09-15",
+    title: "2nd World Tour 'SHOW WHAT I AM' Hits Global Arenas & Domes",
+    date: "2026-09-20",
     summary:
-      "IVE successfully concluded their landmark 27-city world tour across Asia, the Americas, and Europe, celebrating special encore stages with DIVEs worldwide.",
+      "IVE's 2nd world tour 'SHOW WHAT I AM' swept across Asia, Oceania, and North America—from Kyocera Dome Osaka and Axiata Arena to Kia Forum in Los Angeles.",
     details: [
-      "Over 420,000 global fans attended across 19 countries.",
-      "Features live band rearrangements of 'ELEVEN', 'LOVE DIVE', 'I AM', and 'HEYA'.",
-      "Special encore performances delivered in Seoul and Tokyo Dome.",
+      "Anchored by smash hits from 'REVIVE+' including 6th career PAK single 'BANG BANG' and 'BLACKHOLE'.",
+      "Sold-out arena and dome stops across Kuala Lumpur, Osaka, Singapore, Sydney, Toronto, and Los Angeles.",
+      "Showcased individual member solo stages alongside live band rearrangements.",
     ],
     get image() {
-      return getNewsImage("world-tour-encore");
+      return getNewsImage("show-what-i-am-tour");
     },
     tag: "World Tour",
+    albumId: "revive-plus",
   },
   {
-    id: "switch-heya-promotion",
-    category: "Performance",
-    title: "'HEYA' & 'Accendio' Special Stages & Accolades",
-    date: "2024-05-12",
+    id: "lucid-dream-jp-ep",
+    category: "Release",
+    title: "4th Japanese EP 'LUCID DREAM' Drops Across Japan & Worldwide",
+    date: "2026-05-27",
     summary:
-      "The 2nd mini album IVE SWITCH captivated global audiences with traditional Korean visual elements woven into bold contemporary pop choreography.",
+      "IVE released their 4th Japanese EP 'LUCID DREAM', pairing new original Japanese tracks like 'Fashion' and 'JIGSAW' with Japanese versions of 'REBEL HEART' and 'ATTITUDE'.",
     details: [
-      "Multiple music show trophies achieved during promotion cycle.",
-      "Praised for innovative stage costumes and traditional folklore-inspired art direction.",
-      "Dual title track promotion with 'HEYA' and the dark fantasy 'Accendio'.",
+      "Released May 27, 2026 with dreamy pastel visuals and shimmering synth-pop production.",
+      "Includes original Japanese tracks 'LUCID DREAM', 'Fashion', and 'JIGSAW'.",
+      "Also features Japanese versions of 'REBEL HEART', 'ATTITUDE', and 'Thank U'.",
     ],
     get image() {
-      return getNewsImage("switch-heya-promotion");
+      return getNewsImage("lucid-dream-jp-ep");
     },
-    tag: "Milestone",
-    albumId: "ive-switch",
-  },
-  {
-    id: "dive-global-archive",
-    category: "Official",
-    title: "IVE Official DIVE Digital Archive & Community",
-    date: "2024-11-01",
-    summary:
-      "A dedicated platform for DIVEs to explore discography milestones, member journeys, and interactive track listening all in one place.",
-    details: [
-      "Comprehensive song catalog from debut 'ELEVEN' to latest mini albums.",
-      "Detailed member profiles, birthday countdowns, and behind-the-scenes eras.",
-      "Continuous sound and archive updates curated for fans.",
-    ],
-    get image() {
-      return getNewsImage("dive-global-archive");
-    },
-    tag: "Archive",
+    tag: "Japan EP",
+    albumId: "lucid-dream",
   },
 ];

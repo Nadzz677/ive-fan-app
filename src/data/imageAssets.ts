@@ -88,14 +88,11 @@ export const songImageOverrides: Record<string, string> = {};
  * Leaving an entry empty ("") will display a clean neutral news banner.
  */
 export const newsImages: Record<string, string> = {
-  "ive-empathy-release":
-    "https://6.soompi.io/wp-content/uploads/image/20250203090812_ive-attitude-1-.png?s=900x600&e=t",
-  "world-tour-encore":
-    "https://kfriday-uploads.s3.ap-northeast-2.amazonaws.com/images/post/2025-11-04_10:37:07.448_0_editor.jpeg",
-  "switch-heya-promotion":
-    "https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcTb1OaI41cZocKCS1nDxBa7uvGHdQvdoEOVZ86Qf9pMZAXqV6Eu6eGBL78&s=10",
-  "dive-global-archive":
-    "https://preview.redd.it/ive-the-1st-album-ive-ive-concept-photo-2-group-wonyoung-v0-5dayy8nbjvra1.jpg?width=1080&crop=smart&auto=webp&s=5b21dbb351752b0edd602319b9050b3804ebcced",
+  "renegade-pubg-collab": "https://i.ytimg.com/vi/Zsxo-9dW_2Y/maxresdefault.jpg",
+  "mma-2026-5-wins": "https://i.ytimg.com/vi/9qkpcLK422o/maxresdefault.jpg",
+  "looks-can-kill-release": "https://i.ytimg.com/vi/rsNhWkC4neE/maxresdefault.jpg",
+  "show-what-i-am-tour": "https://i.scdn.co/image/ab67616d0000b273ad80a9aabc17535c5eeb5317",
+  "lucid-dream-jp-ep": "https://i.scdn.co/image/ab67616d00001e02a412fcafee88d753e06d042f",
 };
 
 // ==========================================

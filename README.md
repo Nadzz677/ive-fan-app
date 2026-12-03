@@ -30,9 +30,9 @@
 
 ## What's New (Latest Updates)
 
+- **Latest 2026 IVE News Sync:** Replaced older archive dispatches with the 5 newest IVE milestones—starting with the **IVE × PUBG `RENEGADE` (`THE SQUAD`)** collaboration, **MMA 2026 5-Award Sweep**, **`Looks Can Kill` EP**, **`SHOW WHAT I AM` World Tour**, and **`LUCID DREAM` Japanese EP**.
 - **Flagship Mobile UI & Tour Replay Fix:** Added collapsing frosted-glass sticky headers & subtle portrait parallax on Member/Album pages, interactive **3D Holographic Photocard** inspection, **Play + Shuffle** album bar & **Up Next** queue sheet, dynamic blurred artwork backdrop in the Expanded Player, velocity swipe-to-dismiss + micro-haptics, and fixed the Welcome Tour replay overlay positioning.
 - **Refined Mini-Player:** Redesigned the docked mini-player with a softer rounded-glass card, cleaner 2-line track title and `IVE • Album` hierarchy, and 3 uncluttered controls (Favorite, circular glass Play/Pause, Next).
-- **Members, Player & Header Polish:** Decluttered member cards and profiles, eliminated the `0:00` white glow dot on the curved progress bar, removed the duplicate fullscreen lyrics minimize button, and refined page header sizing.
 - **Deep Performance & Security Hardening:** Added a root O(1) `CatalogProvider`, multiplexed user listeners, mobile vendor chunking, hardened URL/SSRF validation, CSP headers, `firestore.rules`, Android WebView bridge, and Admin Console auth/data integrity.
 
 <details>
@@ -40,6 +40,7 @@
 
 <br />
 
+- **Dec 3, 2026 — Latest 2026 IVE News & App Showcase:** Updated README with a 7-slide App Showcase gallery and refreshed Latest News with 5 recent 2026 updates (PUBG `'RENEGADE'`, MMA 2026, `'Looks Can Kill'`, `'SHOW WHAT I AM'` Tour, and `'LUCID DREAM'`).
 - **Dec 2, 2026 — Flagship Mobile UI & Welcome Tour Fix:** Added collapsing sticky headers, 3D touch-tilt holo Photocard viewer, Album Play/Shuffle & Up Next queue drawer, dynamic Now-Playing artwork backdrop, velocity swipe-to-dismiss + micro-haptics, unified glass card styling, and fixed Welcome Tour replay overlay positioning.
 - **Dec 1, 2026 — Refined Mini-Player:** Streamlined the docked mini-player with a cleaner 2-line layout and 3 focused controls (Favorite, circular glass Play/Pause, Next).
 - **Dec 1, 2026 — Members, Player & Header Polish:** Removed `NO.` badges and corner favorite buttons from member cards/profiles, sized down member names to prevent truncation, fixed the `0:00` progress bar white-glow artifact, kept a single minimize button in fullscreen lyrics, and scaled down page headers.
